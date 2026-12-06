@@ -1,0 +1,453 @@
+/* ============================================================================
+ * OpenTrack RealSense D455 — Modern Dark-Slate Theme
+ * Canvas: #0F1117 | Panels: #181B24 | Borders: #252A37
+ * Accents: #3B82F6 (Blue) / #06B6D4 (Cyan) | Text: #F1F5F9
+ * ============================================================================ */
+
+* {
+    font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+    font-size: 9.5pt;
+    color: #F1F5F9;
+    outline: none;
+}
+
+QMainWindow, QDialog, QWidget#content {
+    background-color: #0F1117;
+    color: #F1F5F9;
+}
+
+QWidget {
+    background-color: transparent;
+}
+
+QDialog > QWidget, QTabWidget::pane > QWidget {
+    background-color: #181B24;
+}
+
+/* --- Elevated Panels & Group Boxes --- */
+QGroupBox {
+    background-color: #181B24;
+    border: 1px solid #252A37;
+    border-radius: 10px;
+    margin-top: 12px;
+    padding: 12px 10px 10px 10px;
+    font-weight: 600;
+    color: #94A3B8;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 12px;
+    top: 2px;
+    padding: 0 6px;
+    background-color: #0F1117;
+    color: #94A3B8;
+    font-size: 8.5pt;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+}
+
+/* --- Video Feed & Pose Display Cards --- */
+QFrame#video_feed {
+    background-color: #141821;
+    border: 1px solid #252A37;
+    border-radius: 10px;
+}
+
+QFrame#video_frame {
+    background-color: #141821;
+    border-radius: 9px;
+}
+
+QLabel#video_frame_label {
+    background-color: #141821;
+    color: #64748B;
+    border-radius: 9px;
+}
+
+/* --- Telemetry LCD Readouts --- */
+QLCDNumber {
+    background-color: #0F1117;
+    color: #06B6D4;
+    border: 1px solid #222736;
+    border-radius: 6px;
+    padding: 2px 4px;
+}
+
+QGroupBox#box_raw_headpose QLabel,
+QGroupBox#box_mapped_headpose QLabel {
+    color: #94A3B8;
+    font-weight: 600;
+    font-size: 8.5pt;
+    padding: 0 4px;
+}
+
+/* --- Standard Buttons --- */
+QPushButton, QToolButton {
+    background-color: #1E2330;
+    color: #F1F5F9;
+    border: 1px solid #2E3546;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-weight: 600;
+}
+
+QPushButton:hover, QToolButton:hover {
+    background-color: #262C3D;
+    border-color: #3B82F6;
+}
+
+QPushButton:pressed, QToolButton:pressed {
+    background-color: #1A2233;
+    border-color: #06B6D4;
+}
+
+QPushButton:disabled, QToolButton:disabled {
+    background-color: #141720;
+    color: #475569;
+    border-color: #1E222E;
+}
+
+/* --- Primary Start / Stop Pill Buttons --- */
+QToolButton#btnStartTracker {
+    background-color: #059669;
+    color: #FFFFFF;
+    border: 1px solid #10B981;
+    border-radius: 10px;
+    padding: 8px 18px;
+    font-size: 10pt;
+    font-weight: 700;
+}
+
+QToolButton#btnStartTracker:hover {
+    background-color: #10B981;
+    border-color: #34D399;
+}
+
+QToolButton#btnStartTracker:pressed {
+    background-color: #047857;
+}
+
+QToolButton#btnStartTracker:disabled {
+    background-color: #132520;
+    color: #4B6B60;
+    border-color: #1D352E;
+}
+
+QToolButton#btnStopTracker {
+    background-color: #DC2626;
+    color: #FFFFFF;
+    border: 1px solid #EF4444;
+    border-radius: 10px;
+    padding: 8px 18px;
+    font-size: 10pt;
+    font-weight: 700;
+}
+
+QToolButton#btnStopTracker:hover {
+    background-color: #EF4444;
+    border-color: #F87171;
+}
+
+QToolButton#btnStopTracker:pressed {
+    background-color: #B91C1C;
+}
+
+QToolButton#btnStopTracker:disabled {
+    background-color: #23161A;
+    color: #6B4B52;
+    border-color: #331F25;
+}
+
+/* --- Active Game Profile Indicator Pill --- */
+QPushButton#btnActiveProfileBadge {
+    background-color: #142235;
+    color: #38BDF8;
+    border: 1px solid #1E3A5F;
+    border-radius: 14px;
+    padding: 5px 14px;
+    font-size: 8.8pt;
+    font-weight: 600;
+    text-align: left;
+}
+
+QPushButton#btnActiveProfileBadge:hover {
+    background-color: #1B2E48;
+    border-color: #06B6D4;
+    color: #F1F5F9;
+}
+
+QPushButton#btnActiveProfileBadge[gameActive="true"] {
+    background-color: #0E2A26;
+    color: #34D399;
+    border: 1px solid #10B981;
+}
+
+QPushButton#btnActiveProfileBadge[gameActive="true"]:hover {
+    background-color: #133833;
+    border-color: #34D399;
+}
+
+/* --- Icon Settings Buttons --- */
+QToolButton#btnShowEngineControls,
+QToolButton#btnShowServerControls,
+QToolButton#btnShowFilterControls {
+    min-width: 34px;
+    min-height: 30px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background-color: #1E2433;
+    border: 1px solid #2C3447;
+}
+
+QToolButton#btnShowEngineControls:hover,
+QToolButton#btnShowServerControls:hover,
+QToolButton#btnShowFilterControls:hover {
+    background-color: #263147;
+    border-color: #06B6D4;
+}
+
+QToolButton#profile_button {
+    background-color: #1E2433;
+    border: 1px solid #2C3447;
+    border-radius: 8px;
+    padding: 5px 10px;
+}
+
+/* --- Combo Boxes --- */
+QComboBox {
+    background-color: #12151E;
+    color: #F1F5F9;
+    border: 1px solid #252A37;
+    border-radius: 8px;
+    padding: 5px 28px 5px 10px;
+    min-height: 22px;
+}
+
+QComboBox:hover {
+    border-color: #3B82F6;
+}
+
+QComboBox:focus {
+    border-color: #06B6D4;
+}
+
+QComboBox:disabled {
+    background-color: #12151C;
+    color: #64748B;
+    border-color: #1E222E;
+}
+
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 24px;
+    border-left: 1px solid #252A37;
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #181B24;
+    color: #F1F5F9;
+    border: 1px solid #3B82F6;
+    selection-background-color: #1E3A5F;
+    selection-color: #FFFFFF;
+    padding: 4px;
+    outline: none;
+}
+
+/* --- Inputs & SpinBoxes --- */
+QLineEdit, QSpinBox, QDoubleSpinBox {
+    background-color: #12151E;
+    color: #F1F5F9;
+    border: 1px solid #252A37;
+    border-radius: 7px;
+    padding: 4px 8px;
+    min-height: 22px;
+}
+
+QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover {
+    border-color: #3B82F6;
+}
+
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {
+    border-color: #06B6D4;
+}
+
+/* --- Sliders --- */
+QSlider::groove:horizontal {
+    border: none;
+    height: 6px;
+    background: #252A37;
+    border-radius: 3px;
+}
+
+QSlider::sub-page:horizontal {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3B82F6, stop:1 #06B6D4);
+    border-radius: 3px;
+}
+
+QSlider::handle:horizontal {
+    background: #F1F5F9;
+    border: 2px solid #06B6D4;
+    width: 14px;
+    height: 14px;
+    margin: -5px 0;
+    border-radius: 8px;
+}
+
+QSlider::handle:horizontal:hover {
+    background: #FFFFFF;
+    border-color: #38BDF8;
+}
+
+QSlider::handle:horizontal:disabled {
+    background: #475569;
+    border-color: #334155;
+}
+
+/* --- CheckBoxes & RadioButtons --- */
+QCheckBox, QRadioButton {
+    spacing: 8px;
+    color: #E2E8F0;
+}
+
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid #3B4459;
+    background-color: #12151E;
+}
+
+QCheckBox::indicator:hover {
+    border-color: #3B82F6;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #06B6D4;
+    border-color: #06B6D4;
+}
+
+QRadioButton::indicator {
+    width: 16px;
+    height: 16px;
+    border-radius: 9px;
+    border: 1px solid #3B4459;
+    background-color: #12151E;
+}
+
+QRadioButton::indicator:checked {
+    background-color: #3B82F6;
+    border: 3px solid #12151E;
+}
+
+/* --- Tabs --- */
+QTabWidget::pane {
+    background-color: #181B24;
+    border: 1px solid #252A37;
+    border-radius: 8px;
+    top: -1px;
+    padding: 8px;
+}
+
+QTabBar::tab {
+    background-color: #12151E;
+    color: #94A3B8;
+    border: 1px solid #252A37;
+    border-bottom: none;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    padding: 7px 14px;
+    margin-right: 3px;
+    font-weight: 600;
+}
+
+QTabBar::tab:hover {
+    background-color: #1C212E;
+    color: #F1F5F9;
+}
+
+QTabBar::tab:selected {
+    background-color: #181B24;
+    color: #38BDF8;
+    border-color: #3B82F6;
+}
+
+/* --- Tables & Headers (Game Detection Table) --- */
+QTableWidget, QTableView {
+    background-color: #12151E;
+    alternate-background-color: #161A25;
+    color: #F1F5F9;
+    gridline-color: #252A37;
+    border: 1px solid #252A37;
+    border-radius: 8px;
+    selection-background-color: #1E3A5F;
+    selection-color: #FFFFFF;
+}
+
+QHeaderView::section {
+    background-color: #181B24;
+    color: #94A3B8;
+    border: none;
+    border-bottom: 1px solid #252A37;
+    border-right: 1px solid #252A37;
+    padding: 6px 8px;
+    font-weight: 600;
+}
+
+/* --- Menus & Tooltips --- */
+QMenu {
+    background-color: #181B24;
+    color: #F1F5F9;
+    border: 1px solid #2E3546;
+    border-radius: 8px;
+    padding: 4px;
+}
+
+QMenu::item {
+    padding: 6px 20px 6px 12px;
+    border-radius: 5px;
+}
+
+QMenu::item:selected {
+    background-color: #1E3A5F;
+    color: #FFFFFF;
+}
+
+QMenu::separator {
+    height: 1px;
+    background: #252A37;
+    margin: 4px 8px;
+}
+
+QToolTip {
+    background-color: #1E2433;
+    color: #F1F5F9;
+    border: 1px solid #06B6D4;
+    border-radius: 6px;
+    padding: 5px 8px;
+}
+
+/* --- Scrollbars --- */
+QScrollBar:vertical {
+    background: #12151E;
+    width: 10px;
+    border-radius: 5px;
+}
+
+QScrollBar::handle:vertical {
+    background: #334155;
+    border-radius: 5px;
+    min-height: 24px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #3B82F6;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}

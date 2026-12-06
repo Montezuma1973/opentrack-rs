@@ -68,8 +68,8 @@ ini_ctx& global_settings()
             // Windows registry or xdg on Linux
             ini.qsettings.emplace(OPENTRACK_ORG);
         else
-            // file in executable's directory
-            ini.qsettings.emplace(OPENTRACK_BASE_PATH + QStringLiteral("/globals.ini"),
+            // portable global settings in executable's directory
+            ini.qsettings.emplace(OPENTRACK_BASE_PATH + QStringLiteral("/opentrack.ini"),
                                   QSettings::IniFormat);
 
         ini.pathname = QStringLiteral(".");
@@ -160,7 +160,7 @@ static QString ini_directory_()
 {
     if (detail::is_portable_installation())
     {
-fail:   constexpr const char* subdir = "ini";
+fail:   constexpr const char* subdir = "profiles";
         QString dir = OPENTRACK_BASE_PATH;
         if (dir.isEmpty())
             dir = '.';

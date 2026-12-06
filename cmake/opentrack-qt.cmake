@@ -1,7 +1,7 @@
 include_guard(GLOBAL)
-set(qt-required-components Core Network Widgets LinguistTools Gui)
+set(qt-required-components Core Network Widgets LinguistTools Gui Svg)
 set(qt-optional-components SerialPort)
-set(qt-imported-targets Qt6::Core Qt6::Gui Qt6::Network Qt6::Widgets)
+set(qt-imported-targets Qt6::Core Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg)
 set(qt-no-install-imported-targets Qt6::GuiPrivate)
 if(APPLE)
     list(APPEND qt-required-components Multimedia)
@@ -36,6 +36,7 @@ find_package(Qt6 OPTIONAL_COMPONENTS ${qt-optional-components} QUIET)
 
 if(WIN32)
     find_package(Qt6Gui REQUIRED COMPONENTS QWindowsIntegrationPlugin)
+    find_package(Qt6Svg OPTIONAL_COMPONENTS QSvgIconPlugin QSvgPlugin)
 endif()
 
 function(otr_install_qt_libs)
@@ -49,6 +50,12 @@ function(otr_install_qt_libs)
     endforeach()
     if(WIN32)
         otr_install_lib(Qt6::QWindowsIntegrationPlugin "./platforms")
+        if(TARGET Qt6::QSvgIconPlugin)
+            otr_install_lib(Qt6::QSvgIconPlugin "./iconengines")
+        endif()
+        if(TARGET Qt6::QSvgPlugin)
+            otr_install_lib(Qt6::QSvgPlugin "./imageformats")
+        endif()
     endif()
 endfunction()
 
@@ -73,10 +80,10 @@ endfunction()
 
 function(otr_qt2 n)
     target_include_directories("${n}" SYSTEM PRIVATE
-        ${Qt6Core_INCLUDE_DIRS} ${Qt6Gui_INCLUDE_DIRS} ${Qt6Widgets_INCLUDE_DIRS} ${Qt6Network_INCLUDE_DIRS}
+        ${Qt6Core_INCLUDE_DIRS} ${Qt6Gui_INCLUDE_DIRS} ${Qt6Widgets_INCLUDE_DIRS} ${Qt6Network_INCLUDE_DIRS} ${Qt6Svg_INCLUDE_DIRS}
     )
     target_compile_definitions("${n}" PRIVATE
-        ${Qt6Core_DEFINITIONS} ${Qt6Gui_DEFINITIONS} ${Qt6Widgets_DEFINITIONS} ${Qt6Network_DEFINITIONS}
+        ${Qt6Core_DEFINITIONS} ${Qt6Gui_DEFINITIONS} ${Qt6Widgets_DEFINITIONS} ${Qt6Network_DEFINITIONS} ${Qt6Svg_DEFINITIONS}
         -DQT_NO_NARROWING_CONVERSIONS_IN_CONNECT
         -DQT_MESSAGELOGCONTEXT
     )

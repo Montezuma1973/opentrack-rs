@@ -30,6 +30,27 @@ otr_install_dir("${opentrack-doc}" "3rdparty-notices")
 otr_install_dir("${opentrack-doc}" "settings" "${CMAKE_SOURCE_DIR}/contrib")
 otr_install_dir("${opentrack-libexec}" "presets")
 
+# Install modern dark QSS stylesheet, portable marker, and pre-tuned per-game profiles
+if(EXISTS "${CMAKE_SOURCE_DIR}/gui/styles/modern-dark.qss")
+    otr_install_misc("." FILES "${CMAKE_SOURCE_DIR}/gui/styles/modern-dark.qss")
+endif()
+
+if(WIN32)
+    file(WRITE "${CMAKE_BINARY_DIR}/portable.txt" "Portable OpenTrack RealSense D455 build\n")
+    otr_install_misc("." FILES "${CMAKE_BINARY_DIR}/portable.txt")
+endif()
+
+file(GLOB _d455_profiles "${CMAKE_SOURCE_DIR}/contrib/profiles/*.ini")
+foreach(_prof ${_d455_profiles})
+    get_filename_component(_prof_name "${_prof}" NAME)
+    if(_prof_name STREQUAL "opentrack.ini")
+        otr_install_misc("." FILES "${_prof}")
+    else()
+        otr_install_misc("profiles" FILES "${_prof}")
+        otr_install_misc("${opentrack-libexec}/presets" FILES "${_prof}")
+    endif()
+endforeach()
+
 if(WIN32)
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         otr_install_misc(. FILES "bin/cleye.config")

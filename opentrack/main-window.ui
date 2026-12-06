@@ -28,8 +28,7 @@
     <normaloff>:/images/opentrack.png</normaloff>:/images/opentrack.png</iconset>
   </property>
   <property name="styleSheet">
-   <string notr="true">#video_feed { border: 0; }
-</string>
+   <string notr="true"/>
   </property>
   <widget class="QWidget" name="content">
    <property name="sizePolicy">
@@ -40,18 +39,97 @@
    </property>
    <layout class="QGridLayout" name="gridLayout_2">
     <property name="leftMargin">
-     <number>0</number>
+     <number>12</number>
     </property>
     <property name="topMargin">
-     <number>0</number>
+     <number>10</number>
     </property>
     <property name="rightMargin">
-     <number>9</number>
+     <number>12</number>
     </property>
     <property name="bottomMargin">
-     <number>9</number>
+     <number>12</number>
     </property>
-    <item row="0" column="0">
+    <property name="horizontalSpacing">
+     <number>12</number>
+    </property>
+    <property name="verticalSpacing">
+     <number>10</number>
+    </property>
+    <item row="0" column="0" colspan="2">
+     <widget class="QWidget" name="headerBar" native="true">
+      <layout class="QHBoxLayout" name="headerLayout">
+       <property name="spacing">
+        <number>8</number>
+       </property>
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>2</number>
+       </property>
+       <item>
+        <widget class="QPushButton" name="btnActiveProfileBadge">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+           <horstretch>1</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="cursor">
+          <cursorShape>PointingHandCursor</cursorShape>
+         </property>
+         <property name="toolTip">
+          <string>Active game profile (click to open Mapping curves)</string>
+         </property>
+         <property name="text">
+          <string>Active Profile: Default - 1to1 Cockpit</string>
+         </property>
+         <property name="icon">
+          <iconset resource="../gui/opentrack-res.qrc">
+           <normaloff>:/icons/gamepad.svg</normaloff>:/icons/gamepad.svg</iconset>
+         </property>
+         <property name="iconSize">
+          <size>
+           <width>16</width>
+           <height>16</height>
+          </size>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnQuickD455">
+         <property name="cursor">
+          <cursorShape>PointingHandCursor</cursorShape>
+         </property>
+         <property name="toolTip">
+          <string>Open Intel RealSense D455 Sensor Settings</string>
+         </property>
+         <property name="text">
+          <string>D455 Settings</string>
+         </property>
+         <property name="icon">
+          <iconset resource="../gui/opentrack-res.qrc">
+           <normaloff>:/icons/realsense-d455.svg</normaloff>:/icons/realsense-d455.svg</iconset>
+         </property>
+         <property name="iconSize">
+          <size>
+           <width>16</width>
+           <height>16</height>
+          </size>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item row="1" column="0">
      <widget class="QFrame" name="video_feed">
       <property name="sizePolicy">
        <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -156,7 +234,7 @@
       </widget>
      </widget>
     </item>
-    <item row="0" column="1">
+    <item row="1" column="1">
      <widget class="pose_widget" name="pose_display" native="true">
       <property name="sizePolicy">
        <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -172,7 +250,7 @@
       </property>
      </widget>
     </item>
-    <item row="1" column="0">
+    <item row="2" column="0">
      <widget class="QGroupBox" name="box_raw_headpose">
       <property name="minimumSize">
        <size>
@@ -496,7 +574,7 @@
       </layout>
      </widget>
     </item>
-    <item row="1" column="1">
+    <item row="2" column="1">
      <widget class="QGroupBox" name="box_mapped_headpose">
       <property name="minimumSize">
        <size>
@@ -820,7 +898,7 @@
       </layout>
      </widget>
     </item>
-    <item row="2" column="1">
+    <item row="3" column="1">
      <widget class="QWidget" name="groupControls" native="true">
       <property name="sizePolicy">
        <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
@@ -958,12 +1036,12 @@
             </property>
             <property name="icon">
              <iconset resource="../gui/opentrack-res.qrc">
-              <normaloff>:/images/tools.png</normaloff>:/images/tools.png</iconset>
+              <normaloff>:/icons/options.svg</normaloff>:/icons/options.svg</iconset>
             </property>
             <property name="iconSize">
              <size>
-              <width>80</width>
-              <height>24</height>
+              <width>18</width>
+              <height>18</height>
              </size>
             </property>
            </widget>
@@ -977,16 +1055,16 @@
              </sizepolicy>
             </property>
             <property name="text">
-             <string>Mapping</string>
+             <string>Mapping (Curves)</string>
             </property>
             <property name="icon">
              <iconset resource="../gui/opentrack-res.qrc">
-              <normaloff>:/images/curves.png</normaloff>:/images/curves.png</iconset>
+              <normaloff>:/icons/curves.svg</normaloff>:/icons/curves.svg</iconset>
             </property>
             <property name="iconSize">
              <size>
-              <width>80</width>
-              <height>24</height>
+              <width>18</width>
+              <height>18</height>
              </size>
             </property>
            </widget>
@@ -1050,6 +1128,19 @@
             <property name="text">
              <string>Start</string>
             </property>
+            <property name="icon">
+             <iconset resource="../gui/opentrack-res.qrc">
+              <normaloff>:/icons/play.svg</normaloff>:/icons/play.svg</iconset>
+            </property>
+            <property name="iconSize">
+             <size>
+              <width>15</width>
+              <height>15</height>
+             </size>
+            </property>
+            <property name="toolButtonStyle">
+             <enum>Qt::ToolButtonTextBesideIcon</enum>
+            </property>
            </widget>
           </item>
           <item>
@@ -1066,7 +1157,7 @@
             <property name="minimumSize">
              <size>
               <width>0</width>
-              <height>34</height>
+              <height>38</height>
              </size>
             </property>
             <property name="font">
@@ -1078,6 +1169,19 @@
             <property name="text">
              <string>Stop</string>
             </property>
+            <property name="icon">
+             <iconset resource="../gui/opentrack-res.qrc">
+              <normaloff>:/icons/stop.svg</normaloff>:/icons/stop.svg</iconset>
+            </property>
+            <property name="iconSize">
+             <size>
+              <width>14</width>
+              <height>14</height>
+             </size>
+            </property>
+            <property name="toolButtonStyle">
+             <enum>Qt::ToolButtonTextBesideIcon</enum>
+            </property>
            </widget>
           </item>
          </layout>
@@ -1086,7 +1190,7 @@
       </layout>
      </widget>
     </item>
-    <item row="2" column="0">
+    <item row="3" column="0">
      <widget class="QWidget" name="modules" native="true">
       <property name="sizePolicy">
        <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
@@ -1174,8 +1278,21 @@
             <property name="focusPolicy">
              <enum>Qt::ClickFocus</enum>
             </property>
+            <property name="toolTip">
+             <string>D455 Tracker Settings</string>
+            </property>
             <property name="text">
-             <string>🔨</string>
+             <string/>
+            </property>
+            <property name="icon">
+             <iconset resource="../gui/opentrack-res.qrc">
+              <normaloff>:/icons/settings.svg</normaloff>:/icons/settings.svg</iconset>
+            </property>
+            <property name="iconSize">
+             <size>
+              <width>16</width>
+              <height>16</height>
+             </size>
             </property>
             <property name="flat" stdset="0">
              <bool>false</bool>
@@ -1233,18 +1350,24 @@
               <verstretch>0</verstretch>
              </sizepolicy>
             </property>
-            <property name="font">
-             <font>
-              <family>DejaVu Sans</family>
-              <stylestrategy>PreferAntialias</stylestrategy>
-              <kerning>false</kerning>
-             </font>
-            </property>
             <property name="focusPolicy">
              <enum>Qt::ClickFocus</enum>
             </property>
+            <property name="toolTip">
+             <string>Output Protocol Settings</string>
+            </property>
             <property name="text">
-             <string>🔨</string>
+             <string/>
+            </property>
+            <property name="icon">
+             <iconset resource="../gui/opentrack-res.qrc">
+              <normaloff>:/icons/settings.svg</normaloff>:/icons/settings.svg</iconset>
+            </property>
+            <property name="iconSize">
+             <size>
+              <width>16</width>
+              <height>16</height>
+             </size>
             </property>
             <property name="flat" stdset="0">
              <bool>false</bool>
@@ -1257,7 +1380,7 @@
        <item>
         <widget class="QGroupBox" name="groupFilter">
          <property name="title">
-          <string>Filter</string>
+          <string>Filter (Accela)</string>
          </property>
          <layout class="QGridLayout" name="gridLayout_3">
           <property name="leftMargin">
@@ -1302,18 +1425,24 @@
               <verstretch>0</verstretch>
              </sizepolicy>
             </property>
-            <property name="font">
-             <font>
-              <family>DejaVu Sans</family>
-              <stylestrategy>PreferAntialias</stylestrategy>
-              <kerning>false</kerning>
-             </font>
-            </property>
             <property name="focusPolicy">
              <enum>Qt::ClickFocus</enum>
             </property>
+            <property name="toolTip">
+             <string>Filter (Accela) Settings</string>
+            </property>
             <property name="text">
-             <string>🔨</string>
+             <string/>
+            </property>
+            <property name="icon">
+             <iconset resource="../gui/opentrack-res.qrc">
+              <normaloff>:/icons/filter.svg</normaloff>:/icons/filter.svg</iconset>
+            </property>
+            <property name="iconSize">
+             <size>
+              <width>16</width>
+              <height>16</height>
+             </size>
             </property>
             <property name="flat" stdset="0">
              <bool>false</bool>

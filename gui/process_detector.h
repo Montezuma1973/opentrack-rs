@@ -26,6 +26,7 @@ struct OTR_GUI_EXPORT proc_detector_settings
     static void set_game_list(const QString& game_list);
     static bool is_enabled();
     static void set_is_enabled(bool enabled);
+    static void ensure_default_game_bindings();
 };
 
 class OTR_GUI_EXPORT process_detector final : public QWidget
@@ -66,5 +67,6 @@ class OTR_GUI_EXPORT process_detector_worker : QObject
 public:
     [[nodiscard]] bool profile_to_start(QString& str);
     bool should_stop();
+    QString active_executable() const { return last_exe_name; }
 };
 

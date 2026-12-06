@@ -161,40 +161,65 @@ static void qdebug_to_console(QtMsgType loglevel, const QMessageLogContext& ctx,
     }
 }
 
-#ifdef _WIN32
-
-static void apply_dark_windows_theme_if_needed()
+static void apply_modern_dark_theme()
 {
-    // On Windows apply dark theme if requested by user settings
-    QSettings settings("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", QSettings::NativeFormat);
-    if (settings.value("AppsUseLightTheme") == 0) {
-        qApp->setStyle(QStyleFactory::create("Dark"));
-        QPalette darkPalette;
-        QColor darkColor = QColor(45, 45, 45);
-        QColor disabledColor = QColor(127, 127, 127);
-        darkPalette.setColor(QPalette::Window, darkColor);
-        darkPalette.setColor(QPalette::WindowText, Qt::white);
-        darkPalette.setColor(QPalette::Base, QColor(18, 18, 18));
-        darkPalette.setColor(QPalette::AlternateBase, darkColor);
-        darkPalette.setColor(QPalette::ToolTipBase, Qt::white);
-        darkPalette.setColor(QPalette::ToolTipText, Qt::white);
-        darkPalette.setColor(QPalette::Text, Qt::white);
-        darkPalette.setColor(QPalette::Disabled, QPalette::Text, disabledColor);
-        darkPalette.setColor(QPalette::Button, darkColor);
-        darkPalette.setColor(QPalette::ButtonText, Qt::white);
-        darkPalette.setColor(QPalette::Disabled, QPalette::ButtonText, disabledColor);
-        darkPalette.setColor(QPalette::BrightText, Qt::red);
-        darkPalette.setColor(QPalette::Link, QColor(42, 130, 218));
+    if (QStyle* fusion = QStyleFactory::create(QStringLiteral("Fusion")); fusion != nullptr)
+        QApplication::setStyle(fusion);
 
-        darkPalette.setColor(QPalette::Highlight, QColor(42, 130, 218));
-        darkPalette.setColor(QPalette::HighlightedText, Qt::black);
-        darkPalette.setColor(QPalette::Disabled, QPalette::HighlightedText, disabledColor);
+    QPalette p;
+    const QColor canvas(0x0F, 0x11, 0x17);
+    const QColor panel(0x18, 0x1B, 0x24);
+    const QColor base(0x12, 0x15, 0x1E);
+    const QColor border(0x25, 0x2A, 0x37);
+    const QColor accent(0x3B, 0x82, 0xF6);
+    const QColor text(0xF1, 0xF5, 0xF9);
+    const QColor muted(0x64, 0x74, 0x8B);
 
-        qApp->setPalette(darkPalette);
+    p.setColor(QPalette::Window, canvas);
+    p.setColor(QPalette::WindowText, text);
+    p.setColor(QPalette::Base, base);
+    p.setColor(QPalette::AlternateBase, panel);
+    p.setColor(QPalette::ToolTipBase, panel);
+    p.setColor(QPalette::ToolTipText, text);
+    p.setColor(QPalette::Text, text);
+    p.setColor(QPalette::PlaceholderText, muted);
+    p.setColor(QPalette::Button, panel);
+    p.setColor(QPalette::ButtonText, text);
+    p.setColor(QPalette::BrightText, QColor(0x06, 0xB6, 0xD4));
+    p.setColor(QPalette::Link, accent);
+    p.setColor(QPalette::Highlight, accent);
+    p.setColor(QPalette::HighlightedText, Qt::white);
+    p.setColor(QPalette::Mid, border);
+    p.setColor(QPalette::Dark, base);
+    p.setColor(QPalette::Disabled, QPalette::Text, muted);
+    p.setColor(QPalette::Disabled, QPalette::ButtonText, muted);
+    p.setColor(QPalette::Disabled, QPalette::WindowText, muted);
+    p.setColor(QPalette::Disabled, QPalette::HighlightedText, muted);
 
-        qApp->setStyleSheet("QToolTip { color: #ffffff; background-color: #2a82da; border: 1px solid white; }");
+    qApp->setPalette(p);
+
+    // Load external modern-dark.qss if present next to opentrack.exe, else embedded Qt resource
+    QString qss;
+    const QString candidates[] = {
+        OPENTRACK_BASE_PATH + QStringLiteral("/modern-dark.qss"),
+        OPENTRACK_BASE_PATH + QStringLiteral("/styles/modern-dark.qss"),
+        QStringLiteral(":/styles/modern-dark.qss"),
+    };
+    for (const QString& path : candidates)
+    {
+        QFile f(path);
+        if (f.exists() && f.open(QIODevice::ReadOnly | QIODevice::Text))
+        {
+            qss = QString::fromUtf8(f.readAll());
+            break;
+        }
     }
+
+    if (!qss.isEmpty())
+        qApp->setStyleSheet(qss);
 }
+
+#ifdef _WIN32
 
 static void add_win32_path()
 {
@@ -311,13 +336,13 @@ int otr_main(int argc, char** argv, std::function<std::unique_ptr<QWidget>()> co
 #endif
     (void)qInstallMessageHandler(qdebug_to_console);
 #ifdef _WIN32
-    apply_dark_windows_theme_if_needed();
     add_win32_path();
 #endif
 
     QDir::setCurrent(OPENTRACK_BASE_PATH);
 
     set_qt_style();
+    apply_modern_dark_theme();
     QTranslator t;
 
     {

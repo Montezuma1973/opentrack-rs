@@ -86,26 +86,31 @@ bool spline_widget::is_preview_only() const
 void spline_widget::drawBackground()
 {
     QPainter painter(&background_img);
+    painter.setRenderHint(QPainter::Antialiasing, true);
 
-    painter.fillRect(rect(), widget_bg_color);
+    const QColor outer_bg(0x0F, 0x11, 0x17);
+    widget_bg_color = outer_bg;
+    painter.fillRect(rect(), outer_bg);
 
     {
-        QColor bg_color(112, 154, 209);
+        QColor bg_color(0x14, 0x18, 0x21);
         if (!isEnabled() && !preview_only)
-            bg_color = QColor(176,176,180);
+            bg_color = QColor(0x16, 0x19, 0x22);
         painter.fillRect(pixel_bounds, bg_color);
+        painter.setPen(QPen(QColor(0x25, 0x2A, 0x37), 1));
+        painter.drawRect(pixel_bounds);
     }
 
-    QFont font;
+    QFont font(QStringLiteral("Segoe UI"));
     font.setPointSize(8);
-    font.setStyleHint(QFont::Monospace, QFont::PreferAntialias);
+    font.setStyleStrategy(QFont::PreferAntialias);
     painter.setFont(font);
     const QFontMetricsF metrics(font);
 
-    QColor color__(176, 190, 209, 127);
+    QColor color__(0x25, 0x2A, 0x37, 210);
 
     if (!isEnabled())
-        color__ = QColor(70, 90, 100, 96);
+        color__ = QColor(0x25, 0x2A, 0x37, 110);
 
     const QPen pen(color__, 1, Qt::SolidLine, Qt::FlatCap);
 
@@ -117,7 +122,7 @@ void spline_widget::drawBackground()
 #else
     double space_width = metrics.boundingRect(' ').right();
 #endif
-    painter.setPen(palette().text().color());
+    painter.setPen(QColor(0x94, 0xA3, 0xB8));
 
     // vertical grid
     for (int i = 0; i <= maxy; i += ystep)
@@ -181,25 +186,13 @@ void spline_widget::drawFunction()
         }
     }
 
-    const QColor color_ = progn(
-        if (!isEnabled() && !preview_only)
-        {
-            QColor color(spline_color);
-            const int avg = int(float(color.red() + color.green() + color.blue())/3);
-            return QColor(int(float(color.red() + avg)*.5f),
-                          int(float(color.green() + avg)*.5f),
-                          int(float(color.blue() + avg)*.5f),
-                          96);
-        }
-        else
-        {
-            QColor color(spline_color);
-            color.setAlphaF(color.alphaF()*.9);
-            return color;
-        }
-    );
+    const QColor base_curve = (spline_color.isValid() && spline_color != Qt::black)
+        ? QColor(0x06, 0xB6, 0xD4)
+        : QColor(0x3B, 0x82, 0xF6);
 
-    painter.setPen(QPen(color_, 2, Qt::SolidLine, Qt::FlatCap));
+    const QColor color_ = (!isEnabled() && !preview_only)
+        ? QColor(0x47, 0x55, 0x69, 140)
+        : base_curve;
 
     const double dpr = screen_dpi();
     const double line_length_pixels = std::fmax(1, dpr);
@@ -237,6 +230,14 @@ void spline_widget::drawFunction()
 
     fn(maxx);
 
+    // Soft outer glow + crisp glowing cyan/blue response curve
+    if (isEnabled() || preview_only)
+    {
+        QColor glow(0x3B, 0x82, 0xF6, 55);
+        painter.setPen(QPen(glow, 6.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.drawPath(path);
+    }
+    painter.setPen(QPen(color_, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     painter.drawPath(path);
 #else
     QPointF prev = point_to_pixel({});
@@ -262,15 +263,14 @@ void spline_widget::drawFunction()
     // same for rightward artifacts
     painter.fillRect(r2, widget_bg_color);
 
-    const int alpha = !isEnabled() ? 64 : 120;
     if (!preview_only)
     {
         for (auto const& point : points)
         {
             drawPoint(painter,
                       point_to_pixel(point),
-                      QColor(200, 200, 210, alpha),
-                      isEnabled() ? QColor(50, 100, 120, 200) : QColor(200, 200, 200, 96));
+                      isEnabled() ? QColor(0x0F, 0x11, 0x17, 235) : QColor(0x33, 0x41, 0x55, 110),
+                      isEnabled() ? QColor(0x38, 0xBD, 0xF8, 255) : QColor(0x64, 0x74, 0x8B, 140));
         }
     }
 }
@@ -316,7 +316,10 @@ void spline_widget::paintEvent(QPaintEvent *e)
     // This new feature is very handy for tweaking the curves!
     QPointF last;
     if (config->get_last_value(last) && isEnabled())
-        drawPoint(p, point_to_pixel(last), QColor(255, 0, 0, 120));
+    {
+        p.setRenderHint(QPainter::Antialiasing, true);
+        drawPoint(p, point_to_pixel(last), QColor(0x10, 0xB9, 0x81, 210), QColor(0xF1, 0xF5, 0xF9, 240));
+    }
 }
 
 void spline_widget::drawPoint(QPainter& painter, const QPointF& pos, const QColor& colBG, const QColor& border)

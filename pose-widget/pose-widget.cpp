@@ -82,19 +82,18 @@ void pose_widget::paintEvent(QPaintEvent*)
     auto [ x, y, z ] = T;
 
     QPainter p(this);
-    #ifdef TEST
-    // use antialiasing for correct frame around the Octopus, only if TEST defined
     p.setRenderHint(QPainter::Antialiasing, true);
-    #endif
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
     {
-        p.fillRect(rect(), palette().brush(backgroundRole()));
-        // draw axes
+        p.fillRect(rect(), QColor(0x14, 0x18, 0x21));
+        // draw subtle dark card border and axes
         p.save();
-        p.setPen(QPen(Qt::gray, 1, Qt::SolidLine));
+        p.setPen(QPen(QColor(0x25, 0x2A, 0x37), 1, Qt::SolidLine));
         int w = width(), h = height();
         p.drawLine(w/2,   0, w/2, h);
         p.drawLine(  0, h/2, w,   h/2);
+        p.drawRect(0, 0, w - 1, h - 1);
         p.restore();
     }
 

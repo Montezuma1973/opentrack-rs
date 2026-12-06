@@ -84,6 +84,8 @@ class main_window final : public QMainWindow, private State
             menu_action_mappings { &tray_menu };
 
     bool exiting_already { false };
+    bool auto_started_by_detector { false };
+    QString detected_game_exe;
 
     qt_signal<void> start_tracker { this, &main_window::start_tracker_, Qt::QueuedConnection };
     qt_signal<void> stop_tracker { this, &main_window::stop_tracker_, Qt::QueuedConnection };
@@ -125,6 +127,7 @@ public:
     void show_pose();
     void show_pose_(const double* mapped, const double* raw);
     void set_title(const QString& game_title = QString());
+    void update_active_profile_badge();
 
     void start_tracker_();
     void stop_tracker_();

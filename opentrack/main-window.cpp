@@ -33,6 +33,11 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QDateTime>
+#include <QStyle>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 
 #ifdef __APPLE__
@@ -55,6 +60,20 @@ main_window::main_window()
 
 #if !defined _WIN32
     annoy_if_root();
+#else
+    // Enable native Windows 11 dark title bar matching #0F1117 canvas
+    if (HMODULE dwm = LoadLibraryW(L"dwmapi.dll"))
+    {
+        using DwmSetWindowAttributeFn = HRESULT (WINAPI *)(HWND, DWORD, LPCVOID, DWORD);
+        if (auto fn = reinterpret_cast<DwmSetWindowAttributeFn>(
+                GetProcAddress(dwm, "DwmSetWindowAttribute")))
+        {
+            const BOOL dark = TRUE;
+            constexpr DWORD kDwmwaUseImmersiveDarkMode = 20;
+            fn(reinterpret_cast<HWND>(winId()), kDwmwaUseImmersiveDarkMode, &dark, sizeof(dark));
+        }
+        FreeLibrary(dwm);
+    }
 #endif
 
     adjustSize();
@@ -183,12 +202,14 @@ void main_window::init_dylibs()
 void main_window::init_profiles()
 {
     copy_presets();
+    proc_detector_settings::ensure_default_game_bindings();
     refresh_profile_list();
     // implicitly created by `ini_directory()'
     if (ini_directory().isEmpty() || !QDir(ini_directory()).isReadable())
         die_on_profile_not_writable();
 
     set_profile(ini_filename());
+    update_active_profile_badge();
 
     // profile menu
     profile_menu.addAction(tr("Create new empty config"), this, &main_window::create_empty_profile);
@@ -267,6 +288,8 @@ void main_window::init_buttons()
 {
     update_button_state(false, false);
     connect(ui.btnEditCurves, &QPushButton::clicked, this, &main_window::show_mapping_window);
+    connect(ui.btnActiveProfileBadge, &QPushButton::clicked, this, &main_window::show_mapping_window);
+    connect(ui.btnQuickD455, &QPushButton::clicked, this, &main_window::show_tracker_settings);
     connect(ui.btnShortcuts, &QPushButton::clicked, this, [this] { show_options_dialog(true); });
 #ifndef UI_NO_TRACKER_SETTINGS_BUTTON
     connect(ui.btnShowEngineControls, &QPushButton::clicked, this, &main_window::show_tracker_settings);
@@ -600,6 +623,29 @@ void main_window::show_pose_(const double* mapped, const double* raw)
     set_title(game_title);
 }
 
+void main_window::update_active_profile_badge()
+{
+    QString profile_label = ini_filename();
+    if (profile_label.endsWith(QStringLiteral(".ini"), Qt::CaseInsensitive))
+        profile_label.chop(4);
+
+    const bool has_game = !detected_game_exe.isEmpty();
+    if (has_game)
+    {
+        ui.btnActiveProfileBadge->setText(
+            tr("Auto-Active (%1): %2  •  Edit Curves").arg(detected_game_exe, profile_label));
+    }
+    else
+    {
+        ui.btnActiveProfileBadge->setText(
+            tr("Active Profile: %1  •  Edit Curves").arg(profile_label));
+    }
+
+    ui.btnActiveProfileBadge->setProperty("gameActive", has_game);
+    ui.btnActiveProfileBadge->style()->unpolish(ui.btnActiveProfileBadge);
+    ui.btnActiveProfileBadge->style()->polish(ui.btnActiveProfileBadge);
+}
+
 void main_window::set_title(const QString& game_title)
 {
     static const QString version{opentrack_version};
@@ -888,6 +934,7 @@ void main_window::set_profile(const QString& new_name_, bool migrate)
     bundler::notify();
 
     set_title();
+    update_active_profile_badge();
 
     if (status)
         ui.iconcomboProfile->setCurrentText(new_name);
@@ -990,17 +1037,64 @@ void main_window::maybe_start_profile_from_executable()
 {
     if (!work)
     {
+        if (det.should_stop())
+        {
+            detected_game_exe.clear();
+            auto_started_by_detector = false;
+            const QString def = QStringLiteral(OPENTRACK_DEFAULT_PROFILE);
+            if (ini_filename() != def && profile_list.contains(def))
+                set_profile(def);
+            update_active_profile_badge();
+            return;
+        }
+
         QString profile;
         if (det.profile_to_start(profile) && profile_list.contains(profile))
         {
+            detected_game_exe = det.active_executable();
+            auto_started_by_detector = true;
             set_profile(profile);
+            update_active_profile_badge();
             start_tracker_();
         }
     }
     else
     {
         if (det.should_stop())
+        {
+            const bool was_auto = auto_started_by_detector;
+            detected_game_exe.clear();
+            auto_started_by_detector = false;
+
             stop_tracker_();
+            const QString def = QStringLiteral(OPENTRACK_DEFAULT_PROFILE);
+            if (ini_filename() != def && profile_list.contains(def))
+                set_profile(def);
+            update_active_profile_badge();
+
+            // If user originally started manually, keep tracking running on default profile
+            if (!was_auto)
+                start_tracker_();
+            return;
+        }
+
+        // Also support live profile switch if user is already tracking on default profile when a game launches
+        QString profile;
+        if (det.profile_to_start(profile) && profile_list.contains(profile))
+        {
+            detected_game_exe = det.active_executable();
+            if (ini_filename() != profile)
+            {
+                stop_tracker_();
+                set_profile(profile);
+                update_active_profile_badge();
+                start_tracker_();
+            }
+            else
+            {
+                update_active_profile_badge();
+            }
+        }
     }
 }
 

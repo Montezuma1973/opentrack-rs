@@ -1,6 +1,8 @@
 /build*/
 /build
 /build-*
+/_deps/
+/install/
 .DS_Store
 /sdk-paths-*.cmake
 /.idea/

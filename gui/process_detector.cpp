@@ -56,6 +56,37 @@ void proc_detector_settings::set_is_enabled(bool enabled)
     });
 }
 
+void proc_detector_settings::ensure_default_game_bindings()
+{
+    with_global_settings_object([&](QSettings& settings) {
+        if (settings.contains("executable-detector-initialized"))
+            return;
+
+        if (settings.value("executable-list").toString().isEmpty())
+        {
+            struct Binding { const char* exe; const char* profile; };
+            static constexpr Binding defaults[] = {
+                { "DCS.exe",                   "DCS World - Combat Flight.ini" },
+                { "FlightSimulator2024.exe",   "MSFS 2024 - Civil Aviation.ini" },
+                { "FlightSimulator.exe",       "MSFS 2024 - Civil Aviation.ini" },
+                { "StarCitizen.exe",           "Star Citizen - Space 6DOF.ini" },
+                { "iRacingSim64DX11.exe",      "Sim Racing - Horizon Lock.ini" },
+                { "AC2-Win64-Shipping.exe",    "Sim Racing - Horizon Lock.ini" },
+            };
+
+            QString encoded;
+            for (const auto& b : defaults)
+                encoded += RECORD_SEPARATOR + QString::fromLatin1(b.exe) + UNIT_SEPARATOR + QString::fromLatin1(b.profile);
+
+            settings.setValue("executable-list", encoded);
+            settings.setValue("executable-detector-enabled", true);
+        }
+
+        settings.setValue("executable-detector-initialized", true);
+        mark_global_ini_modified();
+    });
+}
+
 #ifdef __GNUG__
 #   pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 #endif
@@ -203,8 +234,9 @@ bool process_detector_worker::should_stop()
 
     QStringList exe_list = get_all_executable_names();
 
-    if (exe_list.contains(last_exe_name))
-        return false;
+    for (const QString& running : exe_list)
+        if (running.compare(last_exe_name, Qt::CaseInsensitive) == 0)
+            return false;
 
     last_exe_name = QString{};
 
@@ -228,18 +260,27 @@ bool process_detector_worker::profile_to_start(QString& str)
 
     // assuming manual stop by user button click.
     // don't automatically start again while the same process is running.
-    if (!last_exe_name.isEmpty() && exe_list.contains(last_exe_name))
-        return false;
+    if (!last_exe_name.isEmpty())
+    {
+        for (const QString& running : exe_list)
+            if (running.compare(last_exe_name, Qt::CaseInsensitive) == 0)
+                return false;
+    }
     // it's gone, we can start automatically again
     last_exe_name = QString();
 
     for (auto&& name : exe_list)
-        if (filenames.contains(name))
+    {
+        for (auto it = filenames.cbegin(); it != filenames.cend(); ++it)
         {
-            str = filenames[name];
-            last_exe_name = name;
-            return str != QString{};
+            if (name.compare(it.key(), Qt::CaseInsensitive) == 0)
+            {
+                str = it.value();
+                last_exe_name = it.key();
+                return !str.isEmpty();
+            }
         }
+    }
 
     return false;
 }
