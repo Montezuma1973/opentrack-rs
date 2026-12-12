@@ -28,6 +28,8 @@ using namespace options;
 #include <QString>
 #include <QOperatingSystemVersion>
 #include <QMutex>
+#include <QLocalServer>
+#include <QLocalSocket>
 
 #include <QDebug>
 
@@ -301,7 +303,121 @@ static void attach_parent_console()
 
 #endif
 
-static int run_window(std::unique_ptr<QWidget> main_window)
+namespace {
+
+const QString& single_instance_ipc_name()
+{
+    static const QString name = QStringLiteral("OpenTrackRealSenseD455_SingleInstance_IPC");
+    return name;
+}
+
+class SingleInstanceGuard final
+{
+public:
+    SingleInstanceGuard() = default;
+    ~SingleInstanceGuard() noexcept
+    {
+        server_.close();
+#ifdef _WIN32
+        if (mutex_)
+        {
+            CloseHandle(mutex_);
+            mutex_ = nullptr;
+        }
+#endif
+    }
+
+    SingleInstanceGuard(const SingleInstanceGuard&) = delete;
+    SingleInstanceGuard& operator=(const SingleInstanceGuard&) = delete;
+
+    bool try_acquire()
+    {
+#ifdef _WIN32
+        mutex_ = CreateMutexW(nullptr, FALSE, L"Local\\OpenTrackRealSenseD455_SingleInstance_Mutex");
+        const DWORD err = GetLastError();
+        if ((mutex_ && err == ERROR_ALREADY_EXISTS) || (!mutex_ && err == ERROR_ACCESS_DENIED))
+        {
+            if (mutex_)
+            {
+                CloseHandle(mutex_);
+                mutex_ = nullptr;
+            }
+            return false;
+        }
+        return true;
+#else
+        QLocalSocket probe;
+        probe.connectToServer(single_instance_ipc_name(), QIODevice::WriteOnly);
+        if (probe.waitForConnected(200))
+        {
+            probe.disconnectFromServer();
+            return false;
+        }
+        return true;
+#endif
+    }
+
+    static void notify_existing_instance()
+    {
+#ifdef _WIN32
+        AllowSetForegroundWindow(ASFW_ANY);
+#endif
+        QLocalSocket sock;
+        sock.connectToServer(single_instance_ipc_name(), QIODevice::WriteOnly);
+        if (sock.waitForConnected(350))
+        {
+            sock.write("SHOW\n");
+            sock.flush();
+            sock.waitForBytesWritten(350);
+            sock.disconnectFromServer();
+        }
+    }
+
+    void start_ipc_listener(QWidget* main_window)
+    {
+        if (!main_window)
+            return;
+
+        QLocalServer::removeServer(single_instance_ipc_name());
+        server_.setSocketOptions(QLocalServer::UserAccessOption);
+        if (!server_.listen(single_instance_ipc_name()))
+        {
+            qDebug() << "single-instance: failed to listen on IPC:" << server_.errorString();
+            return;
+        }
+
+        QObject::connect(&server_, &QLocalServer::newConnection, main_window, [this, main_window] {
+            while (QLocalSocket* client = server_.nextPendingConnection())
+            {
+                client->readAll();
+                client->disconnectFromServer();
+                client->deleteLater();
+            }
+
+            main_window->setWindowState((main_window->windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+            main_window->showNormal();
+            main_window->raise();
+            main_window->activateWindow();
+#ifdef _WIN32
+            if (HWND hwnd = reinterpret_cast<HWND>(main_window->winId()))
+            {
+                ShowWindow(hwnd, SW_RESTORE);
+                SetForegroundWindow(hwnd);
+            }
+#endif
+        });
+    }
+
+private:
+    QLocalServer server_;
+#ifdef _WIN32
+    HANDLE mutex_ = nullptr;
+#endif
+};
+
+} // namespace
+
+static int run_window(std::unique_ptr<QWidget> main_window, SingleInstanceGuard& instance_guard)
 {
     if (!main_window->isEnabled())
     {
@@ -309,7 +425,7 @@ static int run_window(std::unique_ptr<QWidget> main_window)
         return 2;
     }
 
-    QApplication::setQuitOnLastWindowClosed(true);
+    instance_guard.start_ipc_listener(main_window.get());
     int status = QApplication::exec();
 
     return status;
@@ -330,6 +446,16 @@ int otr_main(int argc, char** argv, std::function<std::unique_ptr<QWidget>()> co
 #endif
 
     QApplication app(argc, argv);
+
+    SingleInstanceGuard instance_guard;
+    if (!instance_guard.try_acquire())
+    {
+        SingleInstanceGuard::notify_existing_instance();
+        return 0;
+    }
+
+    // Set default before constructing main_window so tray mode can override to false
+    QApplication::setQuitOnLastWindowClosed(true);
 
 #ifdef _WIN32
     attach_parent_console();
@@ -367,7 +493,7 @@ int otr_main(int argc, char** argv, std::function<std::unique_ptr<QWidget>()> co
         }
     }
 
-    int ret = run_window(make_main_window());
+    int ret = run_window(make_main_window(), instance_guard);
 
 #if 0
     // msvc crashes in Qt plugin system's dtor

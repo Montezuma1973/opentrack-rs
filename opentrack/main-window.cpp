@@ -1151,6 +1151,11 @@ bool main_window::event(QEvent* event)
 {
     using t = QEvent::Type;
 
+    if (event->type() == t::Show || event->type() == t::Hide)
+    {
+        update_tray_state();
+    }
+
     if (work)
     {
         switch (event->type())
