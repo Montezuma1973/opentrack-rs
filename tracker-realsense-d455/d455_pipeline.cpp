@@ -203,10 +203,7 @@ ImuLevelResult D455Pipeline::sample_imu_gravity(std::string& out_info)
     return result;
 }
 
-bool D455Pipeline::start(StreamMode mode,
-                         bool ir_emitter_enabled,
-                         int laser_power_mw,
-                         std::string& out_error)
+bool D455Pipeline::start(const D455StartConfig& start_cfg, std::string& out_error)
 {
     stop();
 
@@ -221,53 +218,105 @@ bool D455Pipeline::start(StreamMode mode,
         }
 
         device_name_ = devices[0].get_info(RS2_CAMERA_INFO_NAME);
-        mode_ = mode;
+        tracking_mode_ = start_cfg.tracking_mode;
+        mode_ = start_cfg.stream_mode;
         align_to_color_.reset();
         alternating_emitter_active_ = false;
         cached_laser_depth_.release();
 
-        // Configure emitter mode & laser power BEFORE starting the stream!
+        // Configure emitter & exposure BEFORE starting the stream!
         // On D455 Windows UVC/MediaFoundation, toggling RS2_OPTION_EMITTER_ON_OFF
         // after pipe_.start() can stall the firmware stream on frame 1.
         if (auto pre_sensor = devices[0].first<rs2::depth_sensor>())
         {
-            const bool use_alternating =
-                ir_emitter_enabled &&
-                mode == StreamMode::LeftIR_90FPS &&
-                pre_sensor.supports(RS2_OPTION_EMITTER_ON_OFF);
-
             if (pre_sensor.supports(RS2_OPTION_EMITTER_ON_OFF))
                 pre_sensor.set_option(RS2_OPTION_EMITTER_ON_OFF, 0.0f);
 
-            if (pre_sensor.supports(RS2_OPTION_EMITTER_ENABLED))
-                pre_sensor.set_option(RS2_OPTION_EMITTER_ENABLED, ir_emitter_enabled ? 1.0f : 0.0f);
-
-            if (ir_emitter_enabled && pre_sensor.supports(RS2_OPTION_LASER_POWER))
+            if (tracking_mode_ == TrackingMode::TrackClipPro)
             {
-                const auto range = pre_sensor.get_option_range(RS2_OPTION_LASER_POWER);
-                const float clamped = std::clamp(
-                    static_cast<float>(laser_power_mw),
-                    range.min,
-                    std::min(range.max, 360.0f)
-                );
-                pre_sensor.set_option(RS2_OPTION_LASER_POWER, clamped);
+                // Dedicated TrackClip Pro Stereo IR mode:
+                // IR dot projector OFF + low manual exposure/gain so only the 3 IR LEDs shine.
+                if (pre_sensor.supports(RS2_OPTION_EMITTER_ENABLED))
+                    pre_sensor.set_option(RS2_OPTION_EMITTER_ENABLED, 0.0f);
+
+                if (pre_sensor.supports(RS2_OPTION_ENABLE_AUTO_EXPOSURE))
+                    pre_sensor.set_option(RS2_OPTION_ENABLE_AUTO_EXPOSURE, 0.0f);
+
+                if (pre_sensor.supports(RS2_OPTION_EXPOSURE))
+                {
+                    const auto range = pre_sensor.get_option_range(RS2_OPTION_EXPOSURE);
+                    const float clamped = std::clamp(
+                        static_cast<float>(start_cfg.clip_ir_exposure_us),
+                        range.min,
+                        range.max
+                    );
+                    pre_sensor.set_option(RS2_OPTION_EXPOSURE, clamped);
+                }
+
+                if (pre_sensor.supports(RS2_OPTION_GAIN))
+                {
+                    const auto range = pre_sensor.get_option_range(RS2_OPTION_GAIN);
+                    const float clamped = std::clamp(
+                        static_cast<float>(start_cfg.clip_ir_gain),
+                        range.min,
+                        range.max
+                    );
+                    pre_sensor.set_option(RS2_OPTION_GAIN, clamped);
+                }
             }
-
-            if (use_alternating)
+            else
             {
-                pre_sensor.set_option(RS2_OPTION_EMITTER_ON_OFF, 1.0f);
-                alternating_emitter_active_ = true;
+                // Face Tracking mode: restore IR auto-exposure in case we previously ran TrackClip Pro
+                if (pre_sensor.supports(RS2_OPTION_ENABLE_AUTO_EXPOSURE))
+                    pre_sensor.set_option(RS2_OPTION_ENABLE_AUTO_EXPOSURE, 1.0f);
+
+                const bool use_alternating =
+                    start_cfg.ir_emitter_enabled &&
+                    mode_ == StreamMode::LeftIR_90FPS &&
+                    pre_sensor.supports(RS2_OPTION_EMITTER_ON_OFF);
+
+                if (pre_sensor.supports(RS2_OPTION_EMITTER_ENABLED))
+                    pre_sensor.set_option(RS2_OPTION_EMITTER_ENABLED, start_cfg.ir_emitter_enabled ? 1.0f : 0.0f);
+
+                if (start_cfg.ir_emitter_enabled && pre_sensor.supports(RS2_OPTION_LASER_POWER))
+                {
+                    const auto range = pre_sensor.get_option_range(RS2_OPTION_LASER_POWER);
+                    const float clamped = std::clamp(
+                        static_cast<float>(start_cfg.laser_power_mw),
+                        range.min,
+                        std::min(range.max, 360.0f)
+                    );
+                    pre_sensor.set_option(RS2_OPTION_LASER_POWER, clamped);
+                }
+
+                if (use_alternating)
+                {
+                    pre_sensor.set_option(RS2_OPTION_EMITTER_ON_OFF, 1.0f);
+                    alternating_emitter_active_ = true;
+                }
             }
         }
 
         auto try_start_config = [&](int requested_fps) -> bool
         {
             rs2::config cfg;
-            if (mode == StreamMode::LeftIR_90FPS)
+            if (tracking_mode_ == TrackingMode::TrackClipPro)
+            {
+                // Pure 90 FPS Stereo IR (Left IR index 1 + Right IR index 2), no Depth/Color needed
+                cfg.enable_stream(RS2_STREAM_INFRARED, 1, kStreamWidth, kStreamHeight, RS2_FORMAT_Y8, requested_fps);
+                cfg.enable_stream(RS2_STREAM_INFRARED, 2, kStreamWidth, kStreamHeight, RS2_FORMAT_Y8, requested_fps);
+                profile_ = pipe_.start(cfg);
+                active_fps_ = requested_fps;
+                return true;
+            }
+            else if (mode_ == StreamMode::LeftIR_90FPS)
             {
                 // Left IR (index 1) shares exact optical centerline & intrinsics with Depth on D455
                 cfg.enable_stream(RS2_STREAM_INFRARED, 1, kStreamWidth, kStreamHeight, RS2_FORMAT_Y8, requested_fps);
                 cfg.enable_stream(RS2_STREAM_DEPTH, kStreamWidth, kStreamHeight, RS2_FORMAT_Z16, requested_fps);
+                profile_ = pipe_.start(cfg);
+                active_fps_ = requested_fps;
+                return true;
             }
             else
             {
@@ -275,14 +324,13 @@ bool D455Pipeline::start(StreamMode mode,
                 const int rgb_fps = std::min(requested_fps, kRgbFps);
                 cfg.enable_stream(RS2_STREAM_COLOR, kStreamWidth, kStreamHeight, RS2_FORMAT_BGR8, rgb_fps);
                 cfg.enable_stream(RS2_STREAM_DEPTH, kStreamWidth, kStreamHeight, RS2_FORMAT_Z16, rgb_fps);
+                profile_ = pipe_.start(cfg);
+                active_fps_ = rgb_fps;
+                return true;
             }
-
-            profile_ = pipe_.start(cfg);
-            active_fps_ = (mode == StreamMode::LeftIR_90FPS) ? requested_fps : std::min(requested_fps, kRgbFps);
-            return true;
         };
 
-        if (mode == StreamMode::LeftIR_90FPS)
+        if (tracking_mode_ == TrackingMode::TrackClipPro || mode_ == StreamMode::LeftIR_90FPS)
         {
             try
             {
@@ -307,7 +355,7 @@ bool D455Pipeline::start(StreamMode mode,
             align_to_color_ = std::make_unique<rs2::align>(RS2_STREAM_COLOR);
         }
 
-        // Query depth scale and optical intrinsics
+        // Query depth scale, intrinsics, and stereo extrinsics
         if (auto depth_sensor = profile_.get_device().first<rs2::depth_sensor>())
         {
             depth_scale_ = depth_sensor.get_depth_scale();
@@ -317,7 +365,20 @@ bool D455Pipeline::start(StreamMode mode,
             depth_scale_ = 0.001f;
         }
 
-        if (mode == StreamMode::LeftIR_90FPS)
+        if (tracking_mode_ == TrackingMode::TrackClipPro)
+        {
+            auto left_stream = profile_.get_stream(RS2_STREAM_INFRARED, 1).as<rs2::video_stream_profile>();
+            auto right_stream = profile_.get_stream(RS2_STREAM_INFRARED, 2).as<rs2::video_stream_profile>();
+            intrinsics_ = left_stream.get_intrinsics();
+            right_intrinsics_ = right_stream.get_intrinsics();
+            extrinsics_r_to_l_ = right_stream.get_extrinsics_to(left_stream);
+            running_ = true;
+            // Re-assert manual exposure/gain once streaming is active
+            apply_clip_ir_options(start_cfg.clip_ir_exposure_us, start_cfg.clip_ir_gain);
+            return true;
+        }
+
+        if (mode_ == StreamMode::LeftIR_90FPS)
         {
             auto depth_stream = profile_.get_stream(RS2_STREAM_DEPTH).as<rs2::video_stream_profile>();
             intrinsics_ = depth_stream.get_intrinsics();
@@ -351,13 +412,12 @@ void D455Pipeline::stop() noexcept
     {
         try
         {
-            if (alternating_emitter_active_)
+            if (auto ds = profile_.get_device().first<rs2::depth_sensor>())
             {
-                if (auto ds = profile_.get_device().first<rs2::depth_sensor>())
-                {
-                    if (ds.supports(RS2_OPTION_EMITTER_ON_OFF))
-                        ds.set_option(RS2_OPTION_EMITTER_ON_OFF, 0.0f);
-                }
+                if (alternating_emitter_active_ && ds.supports(RS2_OPTION_EMITTER_ON_OFF))
+                    ds.set_option(RS2_OPTION_EMITTER_ON_OFF, 0.0f);
+                if (tracking_mode_ == TrackingMode::TrackClipPro && ds.supports(RS2_OPTION_ENABLE_AUTO_EXPOSURE))
+                    ds.set_option(RS2_OPTION_ENABLE_AUTO_EXPOSURE, 1.0f);
             }
             pipe_.stop();
         }
@@ -375,7 +435,7 @@ void D455Pipeline::stop() noexcept
 
 void D455Pipeline::apply_ir_emitter_options(bool enabled, int laser_power_mw) noexcept
 {
-    if (!running_)
+    if (!running_ || tracking_mode_ != TrackingMode::FaceMesh)
         return;
 
     try
@@ -408,6 +468,51 @@ void D455Pipeline::apply_ir_emitter_options(bool enabled, int laser_power_mw) no
     }
 }
 
+void D455Pipeline::apply_clip_ir_options(int exposure_us, int gain) noexcept
+{
+    if (!running_ || tracking_mode_ != TrackingMode::TrackClipPro)
+        return;
+
+    try
+    {
+        auto depth_sensor = profile_.get_device().first<rs2::depth_sensor>();
+        if (!depth_sensor)
+            return;
+
+        if (depth_sensor.supports(RS2_OPTION_ENABLE_AUTO_EXPOSURE))
+            depth_sensor.set_option(RS2_OPTION_ENABLE_AUTO_EXPOSURE, 0.0f);
+
+        if (depth_sensor.supports(RS2_OPTION_EMITTER_ENABLED))
+            depth_sensor.set_option(RS2_OPTION_EMITTER_ENABLED, 0.0f);
+
+        if (depth_sensor.supports(RS2_OPTION_EXPOSURE))
+        {
+            const auto range = depth_sensor.get_option_range(RS2_OPTION_EXPOSURE);
+            const float clamped = std::clamp(
+                static_cast<float>(exposure_us),
+                range.min,
+                range.max
+            );
+            depth_sensor.set_option(RS2_OPTION_EXPOSURE, clamped);
+        }
+
+        if (depth_sensor.supports(RS2_OPTION_GAIN))
+        {
+            const auto range = depth_sensor.get_option_range(RS2_OPTION_GAIN);
+            const float clamped = std::clamp(
+                static_cast<float>(gain),
+                range.min,
+                range.max
+            );
+            depth_sensor.set_option(RS2_OPTION_GAIN, clamped);
+        }
+    }
+    catch (...)
+    {
+        // Ignore transient USB control transfer errors
+    }
+}
+
 std::optional<D455FrameBundle> D455Pipeline::poll_frame(unsigned int timeout_ms)
 {
     if (!running_)
@@ -415,6 +520,33 @@ std::optional<D455FrameBundle> D455Pipeline::poll_frame(unsigned int timeout_ms)
 
     try
     {
+        if (tracking_mode_ == TrackingMode::TrackClipPro)
+        {
+            rs2::frameset frames;
+            if (!pipe_.try_wait_for_frames(&frames, timeout_ms))
+                return std::nullopt;
+
+            rs2::video_frame ir_left = frames.get_infrared_frame(1);
+            rs2::video_frame ir_right = frames.get_infrared_frame(2);
+            if (!ir_left || !ir_right)
+                return std::nullopt;
+
+            D455FrameBundle out;
+            out.is_stereo_ir = true;
+            out.intrinsics = intrinsics_;
+            out.right_intrinsics = right_intrinsics_;
+            out.extrinsics_r_to_l = extrinsics_r_to_l_;
+            out.timestamp_ms = ir_left.get_timestamp();
+
+            out.ir_left_u8 = cv::Mat(
+                ir_left.get_height(), ir_left.get_width(), CV_8UC1,
+                const_cast<void*>(ir_left.get_data())).clone();
+            out.ir_right_u8 = cv::Mat(
+                ir_right.get_height(), ir_right.get_width(), CV_8UC1,
+                const_cast<void*>(ir_right.get_data())).clone();
+            cv::cvtColor(out.ir_left_u8, out.visual_bgr, cv::COLOR_GRAY2BGR);
+            return out;
+        }
         // In hardware alternating-emitter mode, emitter-ON frames refresh our
         // dense laser-projected depth buffer and emitter-OFF frames provide the
         // dot-free Left IR image paired with that laser depth.

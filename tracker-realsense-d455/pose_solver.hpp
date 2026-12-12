@@ -61,7 +61,9 @@ struct PoseSolveResult
     // OpenTrack 6DOF pose: [TX, TY, TZ (cm), Yaw, Pitch, Roll (deg)]
     std::array<double, 6> pose { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
     TrackingState state = TrackingState::Initializing;
+    bool is_clip_mode = false;
     int valid_landmarks = 0;
+    int total_landmarks = static_cast<int>(kRigidLandmarkIndices.size());
     int calib_progress = 0;
     int calib_target = 30;
     float median_depth_cm = 0.0f;
@@ -69,6 +71,8 @@ struct PoseSolveResult
     cv::Rect2f face_roi {};
     bool has_face_roi = false;
     std::array<LandmarkVisual, kRigidLandmarkIndices.size()> landmarks {};
+    std::array<LandmarkVisual, 3> clip_leds {};
+    std::vector<cv::Point2f> clip_candidate_blobs {};
 };
 
 class MetricPoseSolver
