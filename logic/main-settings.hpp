@@ -72,7 +72,7 @@ struct OTR_LOGIC_EXPORT main_settings final
     value<int> camera_offset_y { b, "camera-offset-y", 0 };
     value<int> camera_offset_z  { b, "camera-offset-z",  0 };
 
-    value<bool> tray_enabled { b, "use-system-tray", false };
+    value<bool> tray_enabled { b, "use-system-tray", true };
     value<bool> tray_start { b, "start-in-tray", false };
 
     value<bool> center_at_startup { b, "center-at-startup", true };

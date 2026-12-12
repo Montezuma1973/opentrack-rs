@@ -35,14 +35,6 @@
         <translation></translation>
     </message>
     <message>
-        <source>Show the Octopus</source>
-        <translation>Показать осьминожка</translation>
-    </message>
-    <message>
-        <source>Hide the Octopus</source>
-        <translation>Спрятать осьминожка</translation>
-    </message>
-    <message>
         <source>Tracker settings</source>
         <translation>Настройка источника данных</translation>
     </message>
@@ -65,10 +57,6 @@
     <message>
         <source>Exit</source>
         <translation>Закрыть</translation>
-    </message>
-    <message>
-        <source>The Octopus is sad</source>
-        <translation>Осьминожек опечален</translation>
     </message>
     <message>
         <source>Check permissions for your .ini directory:
@@ -123,10 +111,6 @@ Exiting now.</source>
         <translation>Профиль</translation>
     </message>
     <message>
-        <source>Mapping</source>
-        <translation> Кривые</translation>
-    </message>
-    <message>
         <source>Tracking</source>
         <translation>Статус работы трекера</translation>
     </message>
@@ -143,16 +127,8 @@ Exiting now.</source>
         <translation>Источник данных</translation>
     </message>
     <message>
-        <source>🔨</source>
-        <translation></translation>
-    </message>
-    <message>
         <source>Output</source>
         <translation>Выходной интерфейс</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation>Фильтрация/сглаживание</translation>
     </message>
     <message>
         <source>Running as root is bad</source>
@@ -176,6 +152,78 @@ Exiting now.</source>
     </message>
     <message>
         <source>Don&apos;t run as root to remove these annoying messages.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active game profile (click to open Mapping curves)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active Profile: Default - 1to1 Cockpit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Intel RealSense D455 Sensor Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>D455 Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mapping (Curves)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>D455 Tracker Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output Protocol Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filter (Accela)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filter (Accela) Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show OpenTrack</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimize to Tray</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start Tracking</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenTrack Configuration Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto-Active (%1): %2  •  Edit Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active Profile: %1  •  Edit Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop Tracking</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenTrack — %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Idle</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

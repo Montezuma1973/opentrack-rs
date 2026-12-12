@@ -58,6 +58,11 @@ main_window::main_window()
 {
     ui.setupUi(this);
 
+    adjustSize();
+    setWindowFlags((windowFlags() | Qt::MSWindowsFixedSizeDialogHint | Qt::WindowMinimizeButtonHint | Qt::WindowCloseButtonHint)
+                   & ~Qt::WindowMaximizeButtonHint);
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+
 #if !defined _WIN32
     annoy_if_root();
 #else
@@ -76,10 +81,6 @@ main_window::main_window()
     }
 #endif
 
-    adjustSize();
-    setWindowFlag(Qt::MSWindowsFixedSizeDialogHint);
-    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-
     init_profiles();
     init_buttons();
     init_dylibs();
@@ -89,6 +90,7 @@ main_window::main_window()
     init_tray_menu();
     setVisible(!start_in_tray());
     ensure_tray();
+    update_tray_state();
 
     connect(&pose_update_timer, &QTimer::timeout,
             this, &main_window::show_pose, Qt::DirectConnection);
@@ -236,40 +238,46 @@ void main_window::init_tray_menu()
 
     menu_action_header.setEnabled(false);
     menu_action_header.setText(display_name);
-    menu_action_header.setIcon(QIcon(":/images/opentrack.png"));
+    menu_action_header.setIcon(QIcon(":/icons/realsense-d455.svg"));
     tray_menu.addAction(&menu_action_header);
 
     menu_action_show.setIconVisibleInMenu(true);
-    menu_action_show.setText(isHidden() ? tr("Show the Octopus") : tr("Hide the Octopus"));
-    menu_action_show.setIcon(QIcon(":/images/opentrack.png"));
+    menu_action_show.setText(isHidden() ? tr("Show OpenTrack") : tr("Minimize to Tray"));
+    menu_action_show.setIcon(QIcon(":/icons/realsense-d455.svg"));
     QObject::connect(&menu_action_show, &QAction::triggered, this, [this] { toggle_restore_from_tray(QSystemTrayIcon::Trigger); });
     tray_menu.addAction(&menu_action_show);
+
+    menu_action_toggle_tracking.setIconVisibleInMenu(true);
+    menu_action_toggle_tracking.setText(tr("Start Tracking"));
+    menu_action_toggle_tracking.setIcon(QIcon(":/icons/play.svg"));
+    QObject::connect(&menu_action_toggle_tracking, &QAction::triggered, this, &main_window::toggle_tracker_);
+    tray_menu.addAction(&menu_action_toggle_tracking);
 
     tray_menu.addSeparator();
 
     menu_action_tracker.setText(tr("Tracker settings"));
-    menu_action_tracker.setIcon(QIcon(":/images/tools.png"));
+    menu_action_tracker.setIcon(QIcon(":/icons/settings.svg"));
     QObject::connect(&menu_action_tracker, &QAction::triggered, this, &main_window::show_tracker_settings);
     tray_menu.addAction(&menu_action_tracker);
 
     menu_action_filter.setText(tr("Filter settings"));
-    menu_action_filter.setIcon(QIcon(":/images/filter-16.png"));
+    menu_action_filter.setIcon(QIcon(":/icons/filter.svg"));
     QObject::connect(&menu_action_filter, &QAction::triggered, this, &main_window::show_filter_settings);
     tray_menu.addAction(&menu_action_filter);
 
     menu_action_proto.setText(tr("Protocol settings"));
-    menu_action_proto.setIcon(QIcon(":/images/settings16.png"));
+    menu_action_proto.setIcon(QIcon(":/icons/gamepad.svg"));
     QObject::connect(&menu_action_proto, &QAction::triggered, this, &main_window::show_proto_settings);
     tray_menu.addAction(&menu_action_proto);
 
     tray_menu.addSeparator();
 
-    menu_action_mappings.setIcon(QIcon(":/images/curves.png"));
+    menu_action_mappings.setIcon(QIcon(":/icons/curves.svg"));
     menu_action_mappings.setText(tr("Mappings"));
     QObject::connect(&menu_action_mappings, &QAction::triggered, this, &main_window::show_mapping_window);
     tray_menu.addAction(&menu_action_mappings);
 
-    menu_action_options.setIcon(QIcon(":/images/tools.png"));
+    menu_action_options.setIcon(QIcon(":/icons/options.svg"));
     menu_action_options.setText(tr("Options"));
     QObject::connect(&menu_action_options, &QAction::triggered, this, [this] { show_options_dialog(true); });
     tray_menu.addAction(&menu_action_options);
@@ -341,7 +349,7 @@ void main_window::die_on_profile_not_writable()
     static const QString pad(16, QChar(' '));
 
     QMessageBox::critical(this,
-                          tr("The Octopus is sad"),
+                          tr("OpenTrack Configuration Error"),
                           tr("Check permissions for your .ini directory:\n\n\"%1\"%2\n\nExiting now.").arg(ini_directory(), pad),
                           QMessageBox::Close, QMessageBox::NoButton);
 
@@ -482,6 +490,7 @@ void main_window::update_button_state(bool running, bool inertialp)
         ui.video_frame_label->setPixmap(QPixmap(":/images/no-feed.png"));
     }
 #endif
+    update_tray_state();
 }
 
 void main_window::start_tracker_()
@@ -644,6 +653,7 @@ void main_window::update_active_profile_badge()
     ui.btnActiveProfileBadge->setProperty("gameActive", has_game);
     ui.btnActiveProfileBadge->style()->unpolish(ui.btnActiveProfileBadge);
     ui.btnActiveProfileBadge->style()->polish(ui.btnActiveProfileBadge);
+    update_tray_state();
 }
 
 void main_window::set_title(const QString& game_title)
@@ -940,18 +950,35 @@ void main_window::set_profile(const QString& new_name_, bool migrate)
         ui.iconcomboProfile->setCurrentText(new_name);
 }
 
+void main_window::update_tray_state()
+{
+    const bool hidden_in_tray = isHidden() || isMinimized();
+    menu_action_show.setText(hidden_in_tray ? tr("Show OpenTrack") : tr("Minimize to Tray"));
+
+    const bool running = tracker_running();
+    menu_action_toggle_tracking.setText(running ? tr("Stop Tracking") : tr("Start Tracking"));
+    menu_action_toggle_tracking.setIcon(QIcon(running ? ":/icons/stop.svg" : ":/icons/play.svg"));
+
+    if (tray)
+    {
+        QString profile_label = ini_filename();
+        if (profile_label.endsWith(QStringLiteral(".ini"), Qt::CaseInsensitive))
+            profile_label.chop(4);
+        tray->setToolTip(tr("OpenTrack — %1 (%2)")
+                             .arg(profile_label, running ? tr("Tracking") : tr("Idle")));
+    }
+}
+
 void main_window::ensure_tray()
 {
     if (!tray_enabled())
     {
-        if (!isVisible())
+        if (!isVisible() || isMinimized())
         {
-            show();
-
-#ifdef __APPLE__
-            raise(); // for OSX
-#endif
-            activateWindow(); // for Windows
+            setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+            showNormal();
+            raise();
+            activateWindow();
         }
 
         if (tray)
@@ -965,7 +992,7 @@ void main_window::ensure_tray()
         if (!tray)
         {
             tray = std::make_unique<QSystemTrayIcon>(this);
-            tray->setIcon(QIcon(":/images/opentrack.png"));
+            tray->setIcon(QIcon(":/icons/realsense-d455.svg"));
             tray->setContextMenu(&tray_menu);
             tray->show();
 
@@ -975,15 +1002,14 @@ void main_window::ensure_tray()
 
         QApplication::setQuitOnLastWindowClosed(false);
     }
+
+    update_tray_state();
 }
 
 void main_window::toggle_restore_from_tray(QSystemTrayIcon::ActivationReason e)
 {
     switch (e)
     {
-    // if we enable double click also then it causes
-    // toggle back to the original state
-    //case QSystemTrayIcon::DoubleClick:
     case QSystemTrayIcon::Trigger: // single click
         break;
     default:
@@ -992,24 +1018,21 @@ void main_window::toggle_restore_from_tray(QSystemTrayIcon::ActivationReason e)
 
     ensure_tray();
 
-    const bool is_minimized = isHidden() || !tray_enabled();
+    const bool should_show = isHidden() || isMinimized() || !tray_enabled();
 
-    menu_action_show.setText(!isHidden() ? tr("Show the Octopus") : tr("Hide the Octopus"));
-
-    setVisible(is_minimized);
-
-    if (is_minimized)
+    if (should_show)
     {
-#ifdef __APPLE__
-        raise(); // for OSX
-#endif
-        activateWindow(); // for Windows
+        setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+        showNormal();
+        raise();
+        activateWindow();
     }
     else
     {
-        lower();
-        clearFocus();
+        hide();
     }
+
+    update_tray_state();
 }
 
 bool main_window::maybe_hide_to_tray(QEvent* e)
@@ -1020,7 +1043,15 @@ bool main_window::maybe_hide_to_tray(QEvent* e)
     {
         e->accept();
         ensure_tray();
-        hide();
+        // Defer hide() to the next event loop tick so Win32 finishes SC_MINIMIZE
+        // cleanly and removes the taskbar button without re-entrancy glitches.
+        QTimer::singleShot(0, this, [this] {
+            if ((windowState() & Qt::WindowMinimized) && tray_enabled())
+            {
+                hide();
+                update_tray_state();
+            }
+        });
 
         return true;
     }

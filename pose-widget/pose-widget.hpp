@@ -12,11 +12,12 @@
 
 #include "export.hpp"
 
-#include <QWidget>
-#include <QImage>
 #include <QCheckBox>
+#include <QVector3D>
+#include <QWidget>
 
-//#define TEST
+#include <vector>
+
 namespace pose_widget_impl {
 
 using namespace euler;
@@ -27,23 +28,45 @@ public:
     explicit pose_widget(QWidget *parent = nullptr);
     void present(double xAngle, double yAngle, double zAngle, double x, double y, double z);
     QCheckBox mirror{"Mirror", this};
+
 private:
+    enum class DotRole : unsigned char
+    {
+        Shell,
+        Neck,
+        Ear,
+        Feature,
+        Accent,
+    };
+
+    struct HeadDot
+    {
+        QVector3D pos;
+        QVector3D normal;
+        float size = 1.0f;
+        DotRole role = DotRole::Shell;
+    };
+
+    struct ProjectedDot
+    {
+        float sx = 0.0f;
+        float sy = 0.0f;
+        float depth = 0.0f;
+        float z_local = 0.0f;
+        float frontness = 0.0f;
+        float radius = 1.5f;
+        DotRole role = DotRole::Shell;
+    };
+
+    void build_head_point_cloud();
     void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent*) override;
 
-    QT_WARNING_PUSH
-    QT_WARNING_DISABLE_DEPRECATED
-
     Pose_ R, T;
-    QImage front{QImage{":/images/side1.png"}.convertToFormat(QImage::Format_ARGB32)};
-    QImage back {QImage{":/images/side6.png"}.convertToFormat(QImage::Format_ARGB32)
-                                             .mirrored(true,false)};
-    QImage shine {QImage{front.width(), front.height(), QImage::Format_ARGB32}};
-    QImage shadow{QImage{front.width(), front.height(), QImage::Format_ARGB32}};
-
-    QT_WARNING_POP
+    std::vector<HeadDot> head_dots_;
+    std::vector<ProjectedDot> proj_buf_;
 };
 
-}
+} // namespace pose_widget_impl
 
 using pose_widget = pose_widget_impl::pose_widget;

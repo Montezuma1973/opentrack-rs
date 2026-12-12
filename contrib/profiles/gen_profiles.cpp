@@ -92,11 +92,12 @@ void write_profile(const QString& out_dir, const ProfileSpec& p)
     s.setValue(QStringLiteral("roll-max-output-value"), -90);
     s.endGroup();
 
-    // Centering enabled at startup
+    // Centering and system tray minimize enabled by default
     s.beginGroup(QStringLiteral("opentrack-ui"));
     s.setValue(QStringLiteral("center-at-startup"), true);
     s.setValue(QStringLiteral("centering-mode"), 3); // center_roll_compensated
     s.setValue(QStringLiteral("apply-mapping-curves"), true);
+    s.setValue(QStringLiteral("use-system-tray"), true);
     s.endGroup();
 
     // Splines

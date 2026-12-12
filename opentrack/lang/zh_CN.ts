@@ -55,10 +55,6 @@
         <translation>选项</translation>
     </message>
     <message>
-        <source>Mapping</source>
-        <translation>映射</translation>
-    </message>
-    <message>
         <source>Tracking</source>
         <translation>跟踪</translation>
     </message>
@@ -75,16 +71,8 @@
         <translation>输入设备</translation>
     </message>
     <message>
-        <source>🔨</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Output</source>
         <translation>输出协议</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation>过滤器</translation>
     </message>
     <message>
         <source>Running as root is bad</source>
@@ -131,14 +119,6 @@
         <translation> （调试）</translation>
     </message>
     <message>
-        <source>Show the Octopus</source>
-        <translation>显示八爪鱼</translation>
-    </message>
-    <message>
-        <source>Hide the Octopus</source>
-        <translation>隐藏八爪鱼</translation>
-    </message>
-    <message>
         <source>Tracker settings</source>
         <translation>跟踪器设置</translation>
     </message>
@@ -159,10 +139,6 @@
         <translation>退出</translation>
     </message>
     <message>
-        <source>The Octopus is sad</source>
-        <translation>八爪鱼很伤心</translation>
-    </message>
-    <message>
         <source>Check permissions for your .ini directory:
 
 &quot;%1&quot;%2
@@ -176,6 +152,78 @@ Exiting now.</source>
     </message>
     <message>
         <source> :: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active game profile (click to open Mapping curves)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active Profile: Default - 1to1 Cockpit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Intel RealSense D455 Sensor Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>D455 Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mapping (Curves)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>D455 Tracker Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output Protocol Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filter (Accela)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filter (Accela) Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show OpenTrack</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimize to Tray</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start Tracking</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenTrack Configuration Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto-Active (%1): %2  •  Edit Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active Profile: %1  •  Edit Curves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop Tracking</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenTrack — %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Idle</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

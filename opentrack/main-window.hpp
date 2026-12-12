@@ -74,14 +74,15 @@ class main_window final : public QMainWindow, private State
 
     QList<QString> profile_list;
 
-    QAction menu_action_header   { &tray_menu },
-            menu_action_show     { &tray_menu },
-            menu_action_exit     { &tray_menu },
-            menu_action_tracker  { &tray_menu },
-            menu_action_filter   { &tray_menu },
-            menu_action_proto    { &tray_menu },
-            menu_action_options  { &tray_menu },
-            menu_action_mappings { &tray_menu };
+    QAction menu_action_header          { &tray_menu },
+            menu_action_show            { &tray_menu },
+            menu_action_toggle_tracking { &tray_menu },
+            menu_action_exit            { &tray_menu },
+            menu_action_tracker         { &tray_menu },
+            menu_action_filter          { &tray_menu },
+            menu_action_proto           { &tray_menu },
+            menu_action_options         { &tray_menu },
+            menu_action_mappings        { &tray_menu };
 
     bool exiting_already { false };
     bool auto_started_by_detector { false };
@@ -149,6 +150,7 @@ public:
     void open_profile_directory();
 
     void ensure_tray();
+    void update_tray_state();
     void toggle_restore_from_tray(QSystemTrayIcon::ActivationReason e);
     bool tray_enabled();
     bool start_in_tray();
