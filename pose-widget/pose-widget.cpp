@@ -6,6 +6,7 @@
  */
 
 #include "pose-widget.hpp"
+#include "pilot_helmet_mesh.hpp"
 #include "compat/check-visible.hpp"
 #include "compat/math.hpp"
 
@@ -16,288 +17,83 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
+#include <cstdint>
 
 namespace pose_widget_impl {
 
 namespace {
 
-constexpr float kPi = static_cast<float>(std::numbers::pi);
-
-// Parametric anatomical 3D human head surface (+X right, +Y down, +Z forward toward viewer)
-QVector3D eval_head_surface(float phi, float theta)
+inline float srgb_to_linear(float c) noexcept
 {
-    const float cp = std::cos(phi);
-    const float sp = std::sin(phi);
-    const float ct = std::cos(theta); // +1 front face, -1 back of cranium
-    const float st = std::sin(theta); // +/-1 left/right sides
-
-    // Base human cranium proportions
-    float rx = 0.72f;
-    float ry = 0.94f;
-    float rz = 0.84f;
-
-    // Slight forehead flattening and upper-cranium fullness
-    if (sp < -0.15f && ct > 0.25f)
-    {
-        rz -= 0.045f * std::pow(ct, 2.0f) * std::clamp((-sp - 0.15f) / 0.65f, 0.0f, 1.0f);
-    }
-
-    // Cheekbone / zygomatic subtle prominence around eye/cheek transition
-    const float cheek_y = std::exp(-std::pow((sp - 0.12f) / 0.24f, 2.0f));
-    const float cheek_t = std::exp(-std::pow((std::fabs(theta) - 0.62f) / 0.34f, 2.0f));
-    rx += 0.055f * cheek_y * cheek_t;
-    rz += 0.035f * cheek_y * cheek_t;
-
-    // Taper lower face into realistic mandible / jawline & pointed chin
-    if (sp > 0.05f)
-    {
-        const float lower = std::clamp((sp - 0.05f) / 0.88f, 0.0f, 1.0f);
-        const float front_mask = std::clamp((ct + 0.35f) / 1.35f, 0.0f, 1.0f);
-        // Narrow jaw width smoothly toward chin
-        rx *= (1.0f - 0.42f * std::pow(lower, 1.35f) * (0.55f + 0.45f * front_mask));
-
-        // Chin extension downward & slightly forward at centerline
-        const float chin_center = std::exp(-std::pow(theta / 0.45f, 2.0f));
-        const float chin_y = std::exp(-std::pow((sp - 0.80f) / 0.24f, 2.0f));
-        ry += 0.095f * chin_y * chin_center;
-        rz += 0.065f * chin_y * chin_center;
-
-        // Tuck rear skull base inward above the neck (occipital curve)
-        if (ct < -0.10f)
-        {
-            const float back_mask = std::clamp((-ct - 0.10f) / 0.90f, 0.0f, 1.0f);
-            rz *= (1.0f - 0.30f * lower * back_mask);
-            ry *= (1.0f - 0.14f * lower * back_mask);
-        }
-    }
-
-    float x = rx * cp * st;
-    float y = ry * sp;
-    float z = rz * cp * ct;
-
-    if (ct > 0.15f)
-    {
-        // Subtle orbital eye socket indentations (left & right)
-        const float eye_dx = (std::fabs(x) - 0.25f) / 0.14f;
-        const float eye_dy = (y + 0.11f) / 0.11f;
-        const float socket = std::exp(-(eye_dx * eye_dx + eye_dy * eye_dy));
-        z -= 0.075f * socket * ct;
-
-        // Brow ridge prominence directly above the eye sockets
-        const float brow_dx = x / 0.42f;
-        const float brow_dy = (y + 0.24f) / 0.075f;
-        const float brow = std::exp(-(brow_dx * brow_dx * 0.65f + brow_dy * brow_dy));
-        z += 0.045f * brow * ct;
-
-        // Gentle nasal bridge swell integrated into facial shell
-        const float nose_dx = x / 0.10f;
-        const float nose_dy = (y - 0.05f) / 0.18f;
-        const float nose_swell = std::exp(-(nose_dx * nose_dx + nose_dy * nose_dy));
-        z += 0.085f * nose_swell * ct;
-
-        // Subtle mouth/chin groove (mentolabial sulcus)
-        const float sulcus_dx = x / 0.24f;
-        const float sulcus_dy = (y - 0.62f) / 0.075f;
-        const float sulcus = std::exp(-(sulcus_dx * sulcus_dx + sulcus_dy * sulcus_dy));
-        z -= 0.040f * sulcus * ct;
-    }
-
-    return QVector3D(x, y, z);
+    return c * c;
 }
 
-QVector3D estimate_surface_normal(float phi, float theta)
+inline uint8_t linear_to_srgb_u8(float c) noexcept
 {
-    constexpr float eps = 0.02f;
-    const QVector3D p_phi = eval_head_surface(std::clamp(phi + eps, -kPi * 0.495f, kPi * 0.495f), theta) -
-                            eval_head_surface(std::clamp(phi - eps, -kPi * 0.495f, kPi * 0.495f), theta);
-    const QVector3D p_th  = eval_head_surface(phi, theta + eps) -
-                            eval_head_surface(phi, theta - eps);
-    QVector3D n = QVector3D::crossProduct(p_th, p_phi);
-    if (n.lengthSquared() < 1e-6f)
-        return eval_head_surface(phi, theta).normalized();
-    n.normalize();
-    if (QVector3D::dotProduct(n, eval_head_surface(phi, theta)) < 0.0f)
-        n = -n;
-    return n;
+    // Filmic-ish soft shoulder + fast gamma 1/2.0 -> crisp non-clipped highlights
+    const float mapped = c / (1.0f + 0.28f * c);
+    const float srgb = std::sqrt(std::clamp(mapped, 0.0f, 1.0f));
+    return static_cast<uint8_t>(std::clamp(srgb * 255.0f + 0.5f, 0.0f, 255.0f));
+}
+
+inline float edge_fn(float ax, float ay, float bx, float by, float cx, float cy) noexcept
+{
+    return (cx - ax) * (by - ay) - (cy - ay) * (bx - ax);
 }
 
 } // namespace
 
 pose_widget::pose_widget(QWidget* parent) : QWidget(parent)
 {
-    build_head_point_cloud();
+    load_baked_helmet_mesh();
     mirror.setFocusPolicy(Qt::NoFocus);
+    mirror.setChecked(true);
+    connect(&mirror, &QCheckBox::toggled, this, [this](bool) { update(); });
 }
 
-void pose_widget::build_head_point_cloud()
+void pose_widget::load_baked_helmet_mesh()
 {
-    head_dots_.clear();
-    head_dots_.reserve(540);
+    vertices_.clear();
+    vertices_.reserve(kBakedHelmetVertexCount);
 
-    auto add_dot = [this](const QVector3D& pos, const QVector3D& normal, float size, DotRole role) {
-        head_dots_.push_back(HeadDot{ pos, normal.normalized(), size, role });
-    };
-
-    // 1. Cranium & facial volumetric shell (latitude-compensated uniform dot spacing)
-    constexpr int kLatRings = 16;
-    for (int i = 0; i <= kLatRings; ++i)
+    constexpr float kInv255 = 1.0f / 255.0f;
+    for (std::size_t i = 0; i < kBakedHelmetVertexCount; ++i)
     {
-        const float frac = static_cast<float>(i) / static_cast<float>(kLatRings);
-        // From crown (-0.48*pi) down to under-chin (+0.43*pi)
-        const float phi = (-0.48f + frac * 0.91f) * kPi;
-        const float ring_scale = std::max(0.18f, std::cos(phi));
-        const int n_lon = std::max(6, static_cast<int>(std::lround(28.0f * ring_scale)));
+        const BakedHelmetVertex& src = kBakedHelmetVertices[i];
+        MeshVertex v;
+        v.px = static_cast<float>(src.px) * kBakedPosScale;
+        v.py = static_cast<float>(src.py) * kBakedPosScale;
+        v.pz = static_cast<float>(src.pz) * kBakedPosScale;
 
-        for (int j = 0; j < n_lon; ++j)
+        float nx = static_cast<float>(src.nx) * kBakedNormScale;
+        float ny = static_cast<float>(src.ny) * kBakedNormScale;
+        float nz = static_cast<float>(src.nz) * kBakedNormScale;
+        const float nlen = std::sqrt(nx * nx + ny * ny + nz * nz);
+        if (nlen > 1e-6f)
         {
-            const float theta = -kPi + (2.0f * kPi * (static_cast<float>(j) + 0.5f * (i % 2))) /
-                                static_cast<float>(n_lon);
-            // Skip bottom-rear opening where neck joins skull
-            if (phi > 0.27f * kPi && std::cos(theta) < -0.15f)
-                continue;
-
-            const QVector3D pos = eval_head_surface(phi, theta);
-            const QVector3D norm = estimate_surface_normal(phi, theta);
-            add_dot(pos, norm, 1.0f, DotRole::Shell);
+            const float inv = 1.0f / nlen;
+            nx *= inv;
+            ny *= inv;
+            nz *= inv;
         }
-    }
-
-    // Crown apex dot
-    add_dot(QVector3D(0.0f, -0.94f, -0.02f), QVector3D(0.0f, -1.0f, 0.0f), 1.0f, DotRole::Shell);
-
-    // 2. Sculpted 3D Nose (strong directional pointer in front, 3/4, and side profile)
-    // Nasal bridge centerline from glabella to tip to subnasale
-    const QVector3D bridge_pts[] = {
-        { 0.00f, -0.20f, 0.85f }, // Glabella
-        { 0.00f, -0.10f, 0.88f }, // Upper bridge
-        { 0.00f,  0.00f, 0.93f }, // Mid bridge
-        { 0.00f,  0.09f, 1.00f }, // Lower bridge
-        { 0.00f,  0.17f, 1.06f }, // Nose tip (Accent)
-        { 0.00f,  0.23f, 0.96f }, // Columella
-        { 0.00f,  0.27f, 0.86f }, // Subnasale
-    };
-    for (int k = 0; k < 7; ++k)
-    {
-        const bool is_tip = (k == 4);
-        add_dot(bridge_pts[k],
-                QVector3D(0.0f, is_tip ? 0.1f : -0.05f, 1.0f),
-                is_tip ? 1.18f : 1.02f,
-                is_tip ? DotRole::Accent : DotRole::Feature);
-    }
-    // Nasal side slopes & alar wings
-    for (float side : { -1.0f, 1.0f })
-    {
-        add_dot(QVector3D(side * 0.055f,  0.00f, 0.88f), QVector3D(side * 0.5f, 0.0f, 0.85f), 0.95f, DotRole::Feature);
-        add_dot(QVector3D(side * 0.075f,  0.10f, 0.93f), QVector3D(side * 0.6f, 0.1f, 0.80f), 1.00f, DotRole::Feature);
-        add_dot(QVector3D(side * 0.115f,  0.20f, 0.90f), QVector3D(side * 0.7f, 0.2f, 0.70f), 1.05f, DotRole::Feature);
-        add_dot(QVector3D(side * 0.075f,  0.24f, 0.92f), QVector3D(side * 0.4f, 0.4f, 0.82f), 0.95f, DotRole::Feature);
-    }
-
-    // 3. Left & Right Eyes + Eyebrow Ridges
-    for (float side : { -1.0f, 1.0f })
-    {
-        const float ex = side * 0.255f;
-        const float ey = -0.105f;
-        const float ez = 0.775f;
-
-        // Eye pupil / center accent
-        add_dot(QVector3D(ex, ey, ez + 0.02f), QVector3D(side * 0.18f, 0.0f, 0.98f), 1.12f, DotRole::Accent);
-
-        // Almond eye contour (8 dots around orbit)
-        for (int k = 0; k < 8; ++k)
+        else
         {
-            const float a = (2.0f * kPi * static_cast<float>(k)) / 8.0f;
-            const float ox = ex + 0.115f * std::cos(a);
-            const float oy = ey + 0.052f * std::sin(a);
-            const float oz = ez - 0.045f * std::pow(std::cos(a), 2.0f) - 0.015f * side * std::cos(a);
-            add_dot(QVector3D(ox, oy, oz), QVector3D(side * 0.22f, 0.0f, 0.96f), 0.95f, DotRole::Feature);
+            nx = 0.0f; ny = 0.0f; nz = 1.0f;
         }
+        v.nx = nx;
+        v.ny = ny;
+        v.nz = nz;
 
-        // Eyebrow ridge arc (6 dots)
-        for (int k = 0; k < 6; ++k)
-        {
-            const float t = static_cast<float>(k) / 5.0f; // 0 inner -> 1 outer
-            const float bx = side * (0.11f + t * 0.30f);
-            const float by = -0.235f - 0.035f * std::sin(t * kPi) + 0.018f * t;
-            const float bz = 0.855f - 0.135f * t * t;
-            add_dot(QVector3D(bx, by, bz), QVector3D(side * (0.15f + 0.35f * t), -0.18f, 0.90f), 1.12f, DotRole::Feature);
-        }
+        v.r = srgb_to_linear(static_cast<float>(src.r) * kInv255);
+        v.g = srgb_to_linear(static_cast<float>(src.g) * kInv255);
+        v.b = srgb_to_linear(static_cast<float>(src.b) * kInv255);
+        v.roughness = static_cast<float>(src.roughness) * kInv255;
+        v.metallic = static_cast<float>(src.metallic) * kInv255;
+        v.ao = static_cast<float>(src.ao) * kInv255;
+        vertices_.push_back(v);
     }
 
-    // 4. Mouth / Lips contour (upper & lower lip arcs)
-    for (int k = -4; k <= 4; ++k)
-    {
-        const float u = static_cast<float>(k) / 4.0f; // -1 .. +1
-        const float mx = u * 0.215f;
-        const float curve_z = 0.825f - 0.11f * u * u;
-        const float bow = 0.015f * std::cos(u * kPi * 2.0f) * (1.0f - std::fabs(u));
-        // Upper lip
-        add_dot(QVector3D(mx, 0.445f - 0.018f * (1.0f - u * u) + bow, curve_z + 0.018f),
-                QVector3D(u * 0.30f, 0.08f, 0.95f), 0.98f, DotRole::Feature);
-        // Lower lip (skip corners already added)
-        if (std::abs(k) < 4)
-        {
-            add_dot(QVector3D(mx, 0.485f + 0.025f * (1.0f - u * u), curve_z + 0.010f),
-                    QVector3D(u * 0.30f, 0.18f, 0.93f), 0.95f, DotRole::Feature);
-        }
-    }
-
-    // 5. Jawline / Chin contour highlights (crisp lower silhouette in front & profile)
-    for (int k = -6; k <= 6; ++k)
-    {
-        const float u = static_cast<float>(k) / 6.0f; // -1 left jaw .. 0 chin .. +1 right jaw
-        const float au = std::fabs(u);
-        const float jx = u * 0.61f;
-        const float jy = 0.84f - 0.42f * std::pow(au, 1.55f);
-        const float jz = 0.72f - 0.84f * std::pow(au, 1.45f);
-        add_dot(QVector3D(jx, jy, jz), QVector3D(u * 0.72f, 0.38f, 0.62f - 0.65f * au),
-                0.96f - 0.14f * au, au > 0.72f ? DotRole::Shell : DotRole::Feature);
-    }
-
-    // 6. Left & Right Ears (C-shaped pinnae behind centerline for crisp yaw/roll reference)
-    for (float side : { -1.0f, 1.0f })
-    {
-        for (int k = 0; k < 10; ++k)
-        {
-            const float t = static_cast<float>(k) / 9.0f; // top -> lobe
-            const float a = -0.45f * kPi + t * 1.15f * kPi;
-            const float ex = side * (0.72f + 0.095f * std::cos(a * 0.7f));
-            const float ey = 0.06f + 0.21f * std::sin(a);
-            const float ez = -0.08f - 0.10f * std::cos(a);
-            add_dot(QVector3D(ex, ey, ez), QVector3D(side, 0.0f, 0.15f), 0.95f, DotRole::Ear);
-        }
-        // Inner ear ridge
-        for (int k = 0; k < 4; ++k)
-        {
-            const float t = static_cast<float>(k) / 3.0f;
-            const float ex = side * 0.75f;
-            const float ey = -0.02f + t * 0.17f;
-            const float ez = -0.07f - 0.04f * std::sin(t * kPi);
-            add_dot(QVector3D(ex, ey, ez), QVector3D(side, 0.0f, 0.25f), 0.85f, DotRole::Ear);
-        }
-    }
-
-    // 7. Tapered Neck & Collar Base (anchors pitch/roll/yaw visually)
-    constexpr int kNeckRings = 4;
-    for (int r = 0; r < kNeckRings; ++r)
-    {
-        const float f = static_cast<float>(r) / static_cast<float>(kNeckRings - 1);
-        const float y = 0.84f + f * 0.36f;
-        const float rad_x = 0.34f + f * 0.12f;
-        const float rad_z = 0.34f + f * 0.08f;
-        const float z_off = -0.10f - f * 0.03f;
-        const int n_pts = 12 + r * 2;
-        for (int j = 0; j < n_pts; ++j)
-        {
-            const float th = (2.0f * kPi * static_cast<float>(j)) / static_cast<float>(n_pts);
-            const float x = rad_x * std::sin(th);
-            const float z = z_off + rad_z * std::cos(th);
-            add_dot(QVector3D(x, y, z), QVector3D(std::sin(th), 0.12f, std::cos(th)), 0.88f, DotRole::Neck);
-        }
-    }
-
-    proj_buf_.reserve(head_dots_.size());
+    xform_buf_.resize(vertices_.size());
 }
 
 void pose_widget::present(double yaw, double pitch, double roll, double x, double y, double z)
@@ -320,25 +116,26 @@ void pose_widget::resizeEvent(QResizeEvent *event)
 void pose_widget::paintEvent(QPaintEvent*)
 {
     constexpr float XYZmax = 50.0f;
-    constexpr float kCamDist = 4.6f;
+    constexpr float kCamDist = 5.2f;
 
     auto [ yaw, pitch, roll ] = R;
     auto [ x, y, z ] = T;
 
     const int w = width();
     const int h = height();
-    const float cx = 0.5f * static_cast<float>(w);
-    const float cy = 0.5f * static_cast<float>(h);
+    if (w <= 2 || h <= 2)
+        return;
 
+    // 1. Dark-slate card background with subtle studio radial glow & crosshair axes
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-    // 1. Dark-slate background with subtle holographic radial glow & crosshair axes
     p.fillRect(rect(), QColor(0x14, 0x18, 0x21));
     {
-        QRadialGradient glow(QPointF(cx, cy), static_cast<qreal>(std::min(w, h)) * 0.55);
-        glow.setColorAt(0.0, QColor(6, 182, 212, 26));
-        glow.setColorAt(0.55, QColor(59, 130, 246, 10));
+        QRadialGradient glow(QPointF(0.5 * w, 0.5 * h), static_cast<qreal>(std::min(w, h)) * 0.60);
+        glow.setColorAt(0.0, QColor(56, 86, 128, 38));
+        glow.setColorAt(0.58, QColor(30, 44, 68, 16));
         glow.setColorAt(1.0, QColor(20, 24, 33, 0));
         p.fillRect(rect(), glow);
 
@@ -348,7 +145,7 @@ void pose_widget::paintEvent(QPaintEvent*)
         p.drawRect(0, 0, w - 1, h - 1);
     }
 
-    // 2. Match exact OpenTrack pose conventions & Mirror checkbox
+    // 2. Match exact OpenTrack 6DOF pose conventions & Mirror checkbox
     if (mirror.checkState() == Qt::Checked)
     {
         x = -x;
@@ -365,138 +162,194 @@ void pose_widget::paintEvent(QPaintEvent*)
         static_cast<float>(yaw),
         static_cast<float>(roll)
     );
+    const QMatrix3x3 rot = q.toRotationMatrix();
+    const float m00 = rot(0, 0), m01 = rot(0, 1), m02 = rot(0, 2);
+    const float m10 = rot(1, 0), m11 = rot(1, 1), m12 = rot(1, 2);
+    const float m20 = rot(2, 0), m21 = rot(2, 1), m22 = rot(2, 2);
+
+    // 3. Supersampled (up to 2x) software framebuffer for silky anti-aliased solid edges
+    const int rw = std::clamp(w * 2, 160, 640);
+    const int rh = std::clamp(h * 2, 120, 520);
+    if (framebuffer_.width() != rw || framebuffer_.height() != rh)
+    {
+        framebuffer_ = QImage(rw, rh, QImage::Format_ARGB32_Premultiplied);
+        z_buffer_.resize(static_cast<size_t>(rw * rh));
+    }
+    framebuffer_.fill(Qt::transparent);
+    std::fill(z_buffer_.begin(), z_buffer_.end(), 1e9f);
+
+    const float cx = 0.5f * static_cast<float>(rw);
+    const float cy = 0.5f * static_cast<float>(rh);
+    const float min_dim = static_cast<float>(std::min(rw, rh));
+    const float base_scale = min_dim * 0.37f;
 
     const float tx = static_cast<float>(x) / XYZmax * 1.15f;
     const float ty = static_cast<float>(y) / XYZmax * 1.15f;
     const float tz = -static_cast<float>(z) / XYZmax * 1.05f;
 
-    const float min_dim = static_cast<float>(std::min(w, h));
-    const float base_scale = min_dim * 0.34f;
-    const float radius_scale = std::clamp(min_dim / 220.0f, 0.72f, 1.85f);
-
-    // 3. Transform & perspective-project all 3D head dots
-    proj_buf_.clear();
-    for (const HeadDot& d : head_dots_)
+    // 4. Transform all vertices once
+    const std::size_t n_verts = vertices_.size();
+    for (std::size_t i = 0; i < n_verts; ++i)
     {
-        const QVector3D pr = q.rotatedVector(d.pos);
-        const QVector3D nr = q.rotatedVector(d.normal);
+        const MeshVertex& v = vertices_[i];
+        const float rx = m00 * v.px + m01 * v.py + m02 * v.pz;
+        const float ry = m10 * v.px + m11 * v.py + m12 * v.pz;
+        const float rz = m20 * v.px + m21 * v.py + m22 * v.pz;
 
-        const float depth = std::max(1.25f, kCamDist - (pr.z() + tz));
+        const float depth = std::max(1.20f, kCamDist - (rz + tz));
         const float persp = (kCamDist * base_scale) / depth;
-        const float sx = cx + (pr.x() + tx) * persp;
-        const float sy = cy + (pr.y() + ty) * persp;
 
-        if (sx < -12.0f || sx > static_cast<float>(w) + 12.0f ||
-            sy < -12.0f || sy > static_cast<float>(h) + 12.0f)
+        XformedVertex& xf = xform_buf_[i];
+        xf.sx = cx + (rx + tx) * persp;
+        xf.sy = cy + (ry + ty) * persp;
+        xf.depth = depth;
+        xf.nx = m00 * v.nx + m01 * v.ny + m02 * v.nz;
+        xf.ny = m10 * v.nx + m11 * v.ny + m12 * v.nz;
+        xf.nz = m20 * v.nx + m21 * v.ny + m22 * v.nz;
+    }
+
+    // 5. Three-point studio PBR lighting (in viewer space: +X right, +Y down, +Z toward viewer)
+    // Key light: crisp softbox upper-front-left
+    constexpr float klx = -0.367f, kly = -0.453f, klz = 0.812f;
+    // Fill light: cool ambient fill from right
+    constexpr float flx =  0.715f, fly = -0.100f, flz = 0.692f;
+    // Halfway vector for key specular (key + view(0,0,1), normalized)
+    constexpr float hkx = -0.193f, hky = -0.238f, hkz = 0.952f;
+    // Secondary overhead visor reflection strip halfway vector
+    constexpr float htx =  0.220f, hty = -0.480f, htz = 0.849f;
+
+    uint32_t* fb_bits = reinterpret_cast<uint32_t*>(framebuffer_.bits());
+    const int fb_stride = framebuffer_.bytesPerLine() / 4;
+
+    // 6. Pixel-exact Z-buffered barycentric PBR triangle rasterizer (double-sided for thin straps/rims)
+    for (std::size_t t = 0; t < kBakedHelmetTriCount; ++t)
+    {
+        const uint16_t i0 = kBakedHelmetIndices[t * 3 + 0];
+        const uint16_t i1 = kBakedHelmetIndices[t * 3 + 1];
+        const uint16_t i2 = kBakedHelmetIndices[t * 3 + 2];
+
+        const XformedVertex& a = xform_buf_[i0];
+        const XformedVertex& b = xform_buf_[i1];
+        const XformedVertex& c = xform_buf_[i2];
+
+        const float area = edge_fn(a.sx, a.sy, b.sx, b.sy, c.sx, c.sy);
+        if (std::fabs(area) < 0.05f)
             continue;
 
-        ProjectedDot pd;
-        pd.sx = sx;
-        pd.sy = sy;
-        pd.depth = depth;
-        pd.z_local = pr.z();
-        pd.frontness = nr.z();
-        pd.radius = d.size * 1.75f * (kCamDist / depth) * radius_scale;
-        pd.role = d.role;
-        proj_buf_.push_back(pd);
+        const float min_xf = std::min({ a.sx, b.sx, c.sx });
+        const float max_xf = std::max({ a.sx, b.sx, c.sx });
+        const float min_yf = std::min({ a.sy, b.sy, c.sy });
+        const float max_yf = std::max({ a.sy, b.sy, c.sy });
+
+        const int x0 = std::max(0, static_cast<int>(std::floor(min_xf)));
+        const int x1 = std::min(rw - 1, static_cast<int>(std::ceil(max_xf)));
+        const int y0 = std::max(0, static_cast<int>(std::floor(min_yf)));
+        const int y1 = std::min(rh - 1, static_cast<int>(std::ceil(max_yf)));
+        if (x0 > x1 || y0 > y1)
+            continue;
+
+        const MeshVertex& va = vertices_[i0];
+        const MeshVertex& vb = vertices_[i1];
+        const MeshVertex& vc = vertices_[i2];
+
+        const float inv_area = 1.0f / area;
+        const bool flipped = (area < 0.0f);
+
+        for (int py = y0; py <= y1; ++py)
+        {
+            const float fy = static_cast<float>(py) + 0.5f;
+            float* z_row = &z_buffer_[static_cast<size_t>(py * rw)];
+            uint32_t* px_row = fb_bits + py * fb_stride;
+
+            for (int px = x0; px <= x1; ++px)
+            {
+                const float fx = static_cast<float>(px) + 0.5f;
+
+                float w0 = edge_fn(b.sx, b.sy, c.sx, c.sy, fx, fy) * inv_area;
+                if (w0 < -1e-4f) continue;
+                float w1 = edge_fn(c.sx, c.sy, a.sx, a.sy, fx, fy) * inv_area;
+                if (w1 < -1e-4f) continue;
+                float w2 = 1.0f - w0 - w1;
+                if (w2 < -1e-4f) continue;
+
+                const float z_px = w0 * a.depth + w1 * b.depth + w2 * c.depth;
+                if (z_px >= z_row[px])
+                    continue;
+                z_row[px] = z_px;
+
+                // Interpolate normal per pixel (smooth Phong shading)
+                float nx = w0 * a.nx + w1 * b.nx + w2 * c.nx;
+                float ny = w0 * a.ny + w1 * b.ny + w2 * c.ny;
+                float nz = w0 * a.nz + w1 * b.nz + w2 * c.nz;
+                const float nlen = std::sqrt(nx * nx + ny * ny + nz * nz);
+                if (nlen > 1e-6f)
+                {
+                    const float inv_n = (flipped && nz < 0.0f ? -1.0f : 1.0f) / nlen;
+                    nx *= inv_n;
+                    ny *= inv_n;
+                    nz *= inv_n;
+                }
+                if (nz < 0.0f)
+                {
+                    nx = -nx; ny = -ny; nz = -nz;
+                }
+
+                // Interpolate original GLB PBR material parameters
+                const float ar = w0 * va.r + w1 * vb.r + w2 * vc.r;
+                const float ag = w0 * va.g + w1 * vb.g + w2 * vc.g;
+                const float ab = w0 * va.b + w1 * vb.b + w2 * vc.b;
+                const float rough = w0 * va.roughness + w1 * vb.roughness + w2 * vc.roughness;
+                const float metal = w0 * va.metallic + w1 * vb.metallic + w2 * vc.metallic;
+                const float ao = w0 * va.ao + w1 * vb.ao + w2 * vc.ao;
+
+                const float ndotl_k = std::max(0.0f, nx * klx + ny * kly + nz * klz);
+                const float ndotl_f = std::max(0.0f, nx * flx + ny * fly + nz * flz);
+                const float ndotv = std::clamp(nz, 0.0f, 1.0f);
+                const float fresnel = std::pow(1.0f - ndotv, 4.0f);
+                const float rim = std::pow(1.0f - ndotv, 2.6f);
+
+                // Hemisphere studio ambient (slightly brighter overhead, darker underneath)
+                const float hemi = 0.22f + 0.16f * std::clamp(-ny * 0.5f + 0.5f, 0.0f, 1.0f);
+                const float diff_scale = (1.0f - 0.85f * metal);
+
+                // Key + Fill + Hemisphere ambient diffuse irradiance (preserves true GLB hues!)
+                const float ir_r = (hemi * 0.92f + 1.18f * ndotl_k + 0.34f * ndotl_f) * ao;
+                const float ir_g = (hemi * 0.96f + 1.15f * ndotl_k + 0.38f * ndotl_f) * ao;
+                const float ir_b = (hemi * 1.04f + 1.10f * ndotl_k + 0.46f * ndotl_f) * ao;
+
+                // PBR Specular (sharp glossy reflections on smoked visor & metallic hardware)
+                const float gloss = 1.0f - rough;
+                const float shininess = 6.0f + 92.0f * gloss * gloss;
+                const float ndoth_k = std::max(0.0f, nx * hkx + ny * hky + nz * hkz);
+                const float ndoth_t = std::max(0.0f, nx * htx + ny * hty + nz * htz);
+                const float spec_k = std::pow(ndoth_k, shininess) * (0.14f + 1.35f * gloss * gloss);
+                const float spec_t = std::pow(ndoth_t, shininess * 0.65f) * (0.06f + 0.50f * gloss * gloss);
+                const float spec_env = (0.05f + 0.32f * gloss * gloss) * fresnel * ao;
+
+                const float f0_r = 0.045f * (1.0f - metal) + ar * metal;
+                const float f0_g = 0.045f * (1.0f - metal) + ag * metal;
+                const float f0_b = 0.045f * (1.0f - metal) + ab * metal;
+
+                const float sr = (f0_r + (1.0f - f0_r) * fresnel * 0.65f) * (spec_k * 1.05f + spec_t * 0.85f) + spec_env * 0.80f;
+                const float sg = (f0_g + (1.0f - f0_g) * fresnel * 0.65f) * (spec_k * 1.03f + spec_t * 0.95f) + spec_env * 0.92f;
+                const float sb = (f0_b + (1.0f - f0_b) * fresnel * 0.65f) * (spec_k * 1.00f + spec_t * 1.10f) + spec_env * 1.10f;
+
+                // Subtle cool studio edge rim so dark helmet/visor pops cleanly against #141821 card
+                const float rim_r = 0.08f * rim * ao;
+                const float rim_g = 0.14f * rim * ao;
+                const float rim_b = 0.22f * rim * ao;
+
+                const uint8_t cr = linear_to_srgb_u8(ar * diff_scale * ir_r + sr + rim_r);
+                const uint8_t cg = linear_to_srgb_u8(ag * diff_scale * ir_g + sg + rim_g);
+                const uint8_t cb = linear_to_srgb_u8(ab * diff_scale * ir_b + sb + rim_b);
+
+                px_row[px] = 0xFF000000u | (static_cast<uint32_t>(cr) << 16) |
+                             (static_cast<uint32_t>(cg) << 8) | static_cast<uint32_t>(cb);
+            }
+        }
     }
 
-    // 4. Painter's algorithm: draw farthest dots first, closest dots on top
-    std::sort(proj_buf_.begin(), proj_buf_.end(),
-              [](const ProjectedDot& a, const ProjectedDot& b) {
-                  return a.depth > b.depth;
-              });
-
-    p.setPen(Qt::NoPen);
-
-    for (const ProjectedDot& pd : proj_buf_)
-    {
-        const float depth_cue = std::clamp((pd.z_local + 1.05f) * 0.48f, 0.0f, 1.0f);
-        const float facing = std::clamp((pd.frontness + 0.25f) / 1.25f, 0.0f, 1.0f);
-
-        QColor color;
-        float r = pd.radius;
-        bool draw_glow = false;
-
-        switch (pd.role)
-        {
-        case DotRole::Accent:
-            if (pd.frontness > -0.10f)
-            {
-                color = QColor(224, 247, 255, static_cast<int>(215 + 40 * depth_cue));
-                r *= 1.15f;
-                draw_glow = true;
-            }
-            else
-            {
-                color = QColor(59, 130, 246, static_cast<int>(45 + 40 * depth_cue));
-                r *= 0.85f;
-            }
-            break;
-
-        case DotRole::Feature:
-            if (pd.frontness > -0.12f)
-            {
-                const int cr = static_cast<int>(80 + 130 * facing);
-                const int cg = static_cast<int>(195 + 50 * facing);
-                const int cb = 255;
-                const int ca = static_cast<int>(145 + 105 * (0.5f * depth_cue + 0.5f * facing));
-                color = QColor(cr, cg, cb, std::clamp(ca, 0, 255));
-                draw_glow = (facing > 0.65f);
-            }
-            else
-            {
-                color = QColor(59, 130, 246, static_cast<int>(38 + 38 * depth_cue));
-                r *= 0.78f;
-            }
-            break;
-
-        case DotRole::Ear:
-        {
-            const int ca = static_cast<int>(55 + 135 * depth_cue);
-            color = QColor(56, 189, 248, std::clamp(ca, 0, 255));
-            r *= (0.78f + 0.22f * depth_cue);
-            break;
-        }
-
-        case DotRole::Neck:
-        {
-            const int ca = static_cast<int>(35 + 110 * (0.6f * depth_cue + 0.4f * facing));
-            color = QColor(59, 130, 246, std::clamp(ca, 0, 255));
-            r *= (0.75f + 0.20f * depth_cue);
-            break;
-        }
-
-        case DotRole::Shell:
-        default:
-            if (pd.frontness >= 0.0f)
-            {
-                const int cr = static_cast<int>(14 + 42 * facing);
-                const int cg = static_cast<int>(148 + 52 * facing);
-                const int cb = static_cast<int>(218 + 30 * depth_cue);
-                const int ca = static_cast<int>(95 + 125 * (0.45f * depth_cue + 0.55f * facing));
-                color = QColor(cr, cg, cb, std::clamp(ca, 0, 255));
-            }
-            else
-            {
-                // Translucent holographic rear cranium dots
-                const int ca = static_cast<int>(32 + 52 * depth_cue);
-                color = QColor(59, 130, 246, std::clamp(ca, 0, 255));
-                r *= 0.76f;
-            }
-            break;
-        }
-
-        const QPointF center(pd.sx, pd.sy);
-        if (draw_glow)
-        {
-            p.setBrush(QColor(6, 182, 212, 58));
-            p.drawEllipse(center, r * 1.95f, r * 1.95f);
-        }
-
-        p.setBrush(color);
-        p.drawEllipse(center, r, r);
-    }
+    p.drawImage(rect(), framebuffer_);
 }
 
 } // namespace pose_widget_impl

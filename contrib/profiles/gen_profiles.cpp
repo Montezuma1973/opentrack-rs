@@ -53,6 +53,7 @@ void write_profile(const QString& out_dir, const ProfileSpec& p)
 
     // RealSense D455 default sensor settings
     s.beginGroup(QStringLiteral("realsense-d455-tracker"));
+    s.setValue(QStringLiteral("tracking-mode"), 1);        // TrackClip Pro LED Tracking (90 FPS Stereo IR)
     s.setValue(QStringLiteral("stream-mode"), 0);          // Left IR 848x480 @ 90 FPS
     s.setValue(QStringLiteral("ir-emitter-enabled"), true);
     s.setValue(QStringLiteral("laser-power-mw"), 150);
@@ -98,6 +99,7 @@ void write_profile(const QString& out_dir, const ProfileSpec& p)
     s.setValue(QStringLiteral("centering-mode"), 3); // center_roll_compensated
     s.setValue(QStringLiteral("apply-mapping-curves"), true);
     s.setValue(QStringLiteral("use-system-tray"), true);
+    s.setValue(QStringLiteral("keycode-center"), QStringLiteral("Ctrl+Alt+F12"));
     s.endGroup();
 
     // Splines

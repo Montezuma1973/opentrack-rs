@@ -95,7 +95,7 @@ struct OTR_LOGIC_EXPORT main_settings final
     key_opts key_restart_tracking1 { b, "restart-tracking" };
     key_opts key_restart_tracking2 { b, "restart-tracking-alt" };
 
-    key_opts key_center1 { b, "center" };
+    key_opts key_center1 { b, "center", QStringLiteral("Ctrl+Alt+F12") };
     key_opts key_center2 { b, "center-alt" };
 
     key_opts key_toggle1 { b, "toggle" };

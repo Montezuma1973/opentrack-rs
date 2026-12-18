@@ -21,7 +21,7 @@ enum class StreamMode : int
 struct D455Settings : opts
 {
     // Mode selector: Face Tracking (Depth + AI) OR TrackClip Pro LED Tracking (90 FPS Stereo IR)
-    value<int> tracking_mode { b, "tracking-mode", static_cast<int>(TrackingMode::FaceMesh) };
+    value<int> tracking_mode { b, "tracking-mode", static_cast<int>(TrackingMode::TrackClipPro) };
 
     // Face Tracking (Depth + AI FaceMesh) settings
     value<int> stream_mode { b, "stream-mode", static_cast<int>(StreamMode::LeftIR_90FPS) };
