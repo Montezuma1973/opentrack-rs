@@ -13,6 +13,7 @@
 #include "export.hpp"
 
 #include <QCheckBox>
+#include <QImage>
 #include <QVector3D>
 #include <QWidget>
 
@@ -30,41 +31,32 @@ public:
     QCheckBox mirror{"Mirror", this};
 
 private:
-    enum class DotRole : unsigned char
+    struct MeshVertex
     {
-        Shell,
-        Neck,
-        Ear,
-        Feature,
-        Accent,
+        float px, py, pz;
+        float nx, ny, nz;
+        float r, g, b;     // Linearized PBR baseColor RGB
+        float roughness;
+        float metallic;
+        float ao;
     };
 
-    struct HeadDot
+    struct XformedVertex
     {
-        QVector3D pos;
-        QVector3D normal;
-        float size = 1.0f;
-        DotRole role = DotRole::Shell;
+        float sx, sy;
+        float depth;
+        float nx, ny, nz;
     };
 
-    struct ProjectedDot
-    {
-        float sx = 0.0f;
-        float sy = 0.0f;
-        float depth = 0.0f;
-        float z_local = 0.0f;
-        float frontness = 0.0f;
-        float radius = 1.5f;
-        DotRole role = DotRole::Shell;
-    };
-
-    void build_head_point_cloud();
+    void load_baked_helmet_mesh();
     void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent*) override;
 
     Pose_ R, T;
-    std::vector<HeadDot> head_dots_;
-    std::vector<ProjectedDot> proj_buf_;
+    std::vector<MeshVertex> vertices_;
+    std::vector<XformedVertex> xform_buf_;
+    std::vector<float> z_buffer_;
+    QImage framebuffer_;
 };
 
 } // namespace pose_widget_impl

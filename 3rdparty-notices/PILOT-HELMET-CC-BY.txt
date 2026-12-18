@@ -1,0 +1,16 @@
+3D Pose Widget Fighter Pilot Helmet Attribution
+===============================================
+
+The 3D mesh in pose-widget/pilot_helmet_mesh.hpp is derived by
+mesh decimation and PBR vertex baking from:
+
+  Title:   Fighter pilot helmet with attached oxygen mask
+  Author:  Chenzoss
+  Source:  https://sketchfab.com/3d-models/fighter-pilot-helmet-with-attached-oxygen-mask-16aee17eb67c41e4a44f297163730c72
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           https://creativecommons.org/licenses/by/4.0/
+
+Modifications:
+  - Decimated from glTF/GLB source mesh (~120k tris -> ~17k tris) and baked
+    with vertex normals, PBR baseColor/roughness/metallic samples, and ambient
+    occlusion for real-time solid 6DOF pose visualization in OpenTrack.
